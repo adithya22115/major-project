@@ -40,6 +40,13 @@ import DoctorDashboard from './pages/doctor/DoctorDashboard';
 import DoctorVerification from './pages/doctor/DoctorVerification';
 import DoctorRegisterPage from './pages/doctor/DoctorRegisterPage';
 
+// Delivery pages
+import DeliveryPartnerRegisterPage from './pages/delivery/DeliveryPartnerRegisterPage';
+import DeliveryPendingPage from './pages/delivery/DeliveryPendingPage';
+import DeliveryDashboard from './pages/delivery/DeliveryDashboard';
+import DeliveryDetailsPage from './pages/delivery/DeliveryDetailsPage';
+import DeliveryHistoryPage from './pages/delivery/DeliveryHistoryPage';
+
 // Admin pages
 import AdminDashboard from './pages/admin/AdminDashboard';
 import UserManagement from './pages/admin/UserManagement';
@@ -80,6 +87,8 @@ function App() {
         return '/admin/dashboard';
       case 'DOCTOR':
         return verified ? '/doctor/dashboard' : '/doctor/verification';
+      case 'DELIVERY_PARTNER':
+        return verified ? '/delivery/dashboard' : '/delivery/pending';
       default:
         return '/';
     }
@@ -91,9 +100,11 @@ function App() {
   const isPharmacy = isAuthenticated && user.role === 'PHARMACY';
   const isAdmin = isAuthenticated && user.role === 'ADMIN';
   const isDoctor = isAuthenticated && user.role === 'DOCTOR';
+  const isDeliveryPartner = isAuthenticated && user.role === 'DELIVERY_PARTNER';
 
   const pharmacyVerified = isPharmacy && user.verified === true;
   const doctorVerified = isDoctor && user.verified === true;
+  const deliveryVerified = isDeliveryPartner && user.verified === true;
 
   const requireRole = (allowed, element) => {
     if (!isAuthenticated) {
@@ -208,6 +219,18 @@ function App() {
             }
           />
 
+          {/* Delivery partner registration */}
+          <Route
+            path="/delivery/register"
+            element={
+              isAuthenticated
+                ? <Navigate to={getDashboardPath(user.role, user.verified)} replace />
+                : <DeliveryPartnerRegisterPage />
+            }
+          />
+
+          <Route path="/delivery/pending" element={<DeliveryPendingPage />} />
+
           {/* Application pages */}
           <Route element={<Layout />}>
             {/* Donor */}
@@ -302,6 +325,40 @@ function App() {
                   : doctorVerified
                     ? <DoctorDashboard />
                     : <Navigate to="/doctor/verification" replace />
+              }
+            />
+
+            {/* Delivery Partner */}
+            <Route
+              path="/delivery/dashboard"
+              element={
+                !isDeliveryPartner
+                  ? <Navigate to="/staff-login" replace />
+                  : deliveryVerified
+                    ? <DeliveryDashboard />
+                    : <Navigate to="/delivery/pending" replace />
+              }
+            />
+
+            <Route
+              path="/delivery/:id"
+              element={
+                !isDeliveryPartner
+                  ? <Navigate to="/staff-login" replace />
+                  : deliveryVerified
+                    ? <DeliveryDetailsPage />
+                    : <Navigate to="/delivery/pending" replace />
+              }
+            />
+
+            <Route
+              path="/delivery/history"
+              element={
+                !isDeliveryPartner
+                  ? <Navigate to="/staff-login" replace />
+                  : deliveryVerified
+                    ? <DeliveryHistoryPage />
+                    : <Navigate to="/delivery/pending" replace />
               }
             />
 

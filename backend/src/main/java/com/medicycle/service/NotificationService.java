@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -27,6 +28,15 @@ public class NotificationService {
                 .isRead(false)
                 .build();
         return notificationRepository.save(notification);
+    }
+
+    @Transactional
+    public void createNotificationIfAbsentRecently(
+            User user, String title, String message, String type, LocalDateTime since) {
+        if (!notificationRepository.existsByUserIdAndTypeAndMessageAndCreatedAtAfter(
+                user.getId(), type, message, since)) {
+            createNotification(user, title, message, type);
+        }
     }
 
     @Transactional(readOnly = true)

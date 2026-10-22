@@ -27,4 +27,21 @@ public class UserSecurity {
         RoleType role = user.getRole().getRoleName();
         return role == RoleType.ADMIN || (role == RoleType.PHARMACY && user.isVerified());
     }
+
+    /**
+     * The current schema has no dedicated delivery-partner role. Until that
+     * role exists, verified pharmacy accounts are the eligible operational
+     * partners for delivery assignment.
+     */
+    public boolean isDeliveryPartner(Authentication authentication) {
+        if (authentication == null || !(authentication.getPrincipal() instanceof UserPrincipal principal)) {
+            return false;
+        }
+        User user = principal.getUser();
+        return user != null
+                && user.getRole() != null
+                && (user.getRole().getRoleName() == RoleType.PHARMACY
+                    || user.getRole().getRoleName() == RoleType.DELIVERY_PARTNER)
+                && user.isVerified();
+    }
 }

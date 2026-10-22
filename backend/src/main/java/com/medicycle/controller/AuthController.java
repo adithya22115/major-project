@@ -3,6 +3,7 @@ package com.medicycle.controller;
 import com.medicycle.dto.request.GuestRegisterRequest;
 import com.medicycle.dto.request.LoginRequest;
 import com.medicycle.dto.request.RegisterRequest;
+import com.medicycle.dto.request.DeliveryPartnerRegistrationRequest;
 import com.medicycle.dto.response.AuthResponse;
 import com.medicycle.dto.response.EmailCheckResponse;
 import com.medicycle.service.AuthService;
@@ -25,6 +26,12 @@ public class AuthController {
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
+    }
+
+    @PostMapping("/register/delivery-partner")
+    public ResponseEntity<AuthResponse> registerDeliveryPartner(
+            @Valid @RequestBody DeliveryPartnerRegistrationRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(authService.registerDeliveryPartner(request));
     }
 
     @PostMapping("/login")

@@ -2,8 +2,12 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import Navbar from '../../components/common/Navbar';
 import {
+<<<<<<< HEAD
   Building2, Stethoscope, ArrowRight, ShieldCheck, CheckCircle2,
   FileCheck2, Pill, Users, Sparkles
+=======
+  Building2, Stethoscope, ArrowRight, CheckCircle2, Sparkles, User
+>>>>>>> 9fa228d (Complete delivery system and project report)
 } from 'lucide-react';
 
 const RegisterPage = () => {
@@ -27,7 +31,7 @@ const RegisterPage = () => {
           </div>
 
           {/* Cards Grid: Pharmacy vs Doctor */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {/* Pharmacy Portal Card */}
             <div className="bg-surface border border-theme hover:border-emerald-500/50 rounded-2xl p-8 flex flex-col justify-between shadow-lg transition-all duration-200 group">
               <div className="space-y-6">
@@ -72,6 +76,30 @@ const RegisterPage = () => {
                 >
                   Register Pharmacy
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                </Link>
+              </div>
+            </div>
+
+            <div className="bg-surface border border-theme hover:border-cyan-500/50 rounded-2xl p-8 flex flex-col justify-between shadow-lg transition-all duration-200 group">
+              <div className="space-y-6">
+                <div className="h-14 w-14 rounded-2xl bg-cyan-500/10 text-cyan-400 flex items-center justify-center group-hover:scale-105 transition-transform">
+                  <User className="w-7 h-7" />
+                </div>
+                <div>
+                  <h2 className="text-2xl font-bold text-primary group-hover:text-cyan-400 transition-colors">Delivery Partner</h2>
+                  <p className="text-muted text-sm mt-2 leading-relaxed">
+                    Apply to collect and deliver approved medicine safely. Delivery access begins after administrator approval.
+                  </p>
+                </div>
+                <div className="space-y-2.5 pt-2 border-t border-theme text-xs text-primary font-medium">
+                  <div className="flex items-center gap-2.5"><CheckCircle2 className="w-4 h-4 text-cyan-400" />Admin approval required</div>
+                  <div className="flex items-center gap-2.5"><CheckCircle2 className="w-4 h-4 text-cyan-400" />First-come-first-served jobs</div>
+                  <div className="flex items-center gap-2.5"><CheckCircle2 className="w-4 h-4 text-cyan-400" />Secure delivery status updates</div>
+                </div>
+              </div>
+              <div className="mt-8 pt-6 border-t border-theme">
+                <Link to="/delivery/register" className="w-full flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-sm">
+                  Register Delivery Partner <ArrowRight className="w-4 h-4" />
                 </Link>
               </div>
             </div>

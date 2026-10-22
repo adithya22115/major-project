@@ -37,6 +37,7 @@ class VerificationServiceTest {
     @Mock private NotificationService notificationService;
     @Mock private AuditService auditService;
     @Mock private EmailService emailService;
+    @Mock private DeliveryCreationService deliveryCreationService;
 
     @InjectMocks private VerificationService verificationService;
 

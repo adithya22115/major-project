@@ -26,6 +26,7 @@ public class VerificationService {
     private final NotificationService notificationService;
     private final AuditService auditService;
     private final EmailService emailService;
+    private final DeliveryCreationService deliveryCreationService;
 
     @Transactional
     public VerificationResponse verifyDonation(Long donationId, VerificationRequest request, Long verifierId) {
@@ -75,6 +76,7 @@ public class VerificationService {
                 request.getRemarks());
 
         donationRepository.save(donation);
+        deliveryCreationService.createDonorToPharmacyDelivery(donation, verifierId);
         auditService.log(verifier, "DONATION_VERIFIED", "MedicineDonation", donation.getId());
 
         return DtoMapper.toVerificationResponse(verification);

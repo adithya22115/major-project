@@ -1,0 +1,65 @@
+package com.medicycle.controller;
+
+import com.medicycle.dto.request.DeliveryStatusUpdateRequest;
+import com.medicycle.dto.response.DeliveryAvailabilityResponse;
+import com.medicycle.dto.response.DeliveryResponse;
+import com.medicycle.security.UserPrincipal;
+import com.medicycle.service.DeliveryService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/deliveries")
+@RequiredArgsConstructor
+@PreAuthorize("@userSecurity.isDeliveryPartner(authentication)")
+public class DeliveryController {
+
+    private static final int MAX_PAGE_SIZE = 50;
+
+    private final DeliveryService deliveryService;
+
+    @GetMapping("/available")
+    public ResponseEntity<Page<DeliveryAvailabilityResponse>> getAvailable(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(deliveryService.getAvailableDeliveries(pageable(page, size)));
+    }
+
+    @PostMapping("/{id}/accept")
+    public ResponseEntity<DeliveryResponse> accept(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(deliveryService.acceptDelivery(id, principal.getId()));
+    }
+
+    @GetMapping("/assigned")
+    public ResponseEntity<Page<DeliveryResponse>> getAssigned(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(deliveryService.getAssignedDeliveries(principal.getId(), pageable(page, size)));
+    }
+
+    @PutMapping("/{id}/status")
+    public ResponseEntity<DeliveryResponse> updateStatus(
+            @PathVariable Long id,
+            @Valid @RequestBody DeliveryStatusUpdateRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(deliveryService.updateStatus(id, principal.getId(), request));
+    }
+
+    private Pageable pageable(int page, int size) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(1, size), MAX_PAGE_SIZE);
+        return PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.ASC, "createdAt")
+                .and(Sort.by(Sort.Direction.ASC, "id")));
+    }
+}

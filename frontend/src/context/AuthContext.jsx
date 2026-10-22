@@ -43,7 +43,17 @@ export const AuthProvider = ({ children }) => {
       try {
         const decoded = decodeToken(token);
         if (decoded && decoded.exp * 1000 > Date.now()) {
-          setUser(JSON.parse(storedUser));
+          const parsedUser = JSON.parse(storedUser);
+          setUser(parsedUser);
+          api.get('/users/profile')
+            .then((response) => {
+              const updatedUser = buildUserInfoFromResult(response.data, parsedUser.isGuest);
+              localStorage.setItem('user', JSON.stringify(updatedUser));
+              setUser(updatedUser);
+            })
+            .catch(() => {
+              // Keep the cached user when the profile cannot be refreshed.
+            });
         } else {
           const refreshToken = localStorage.getItem('refreshToken');
           if (refreshToken) {
@@ -129,7 +139,24 @@ export const AuthProvider = ({ children }) => {
       state: formData.state,
       pincode: formData.pincode,
     };
+
     const response = await api.post('/auth/register', payload);
+    const data = response.data;
+    const userInfo = buildUserInfo(data);
+    localStorage.setItem('token', data.token);
+    localStorage.setItem('refreshToken', data.refreshToken);
+    localStorage.setItem('user', JSON.stringify(userInfo));
+    setUser(userInfo);
+    return { user: userInfo, token: data.token };
+  };
+
+  const registerDeliveryPartner = async (formData) => {
+    const response = await api.post('/auth/register/delivery-partner', {
+      name: formData.name,
+      email: formData.email,
+      phone: formData.phone,
+      password: formData.password,
+    });
     const data = response.data;
     const userInfo = buildUserInfo(data);
     localStorage.setItem('token', data.token);
@@ -211,7 +238,7 @@ export const AuthProvider = ({ children }) => {
     verified: data.verified || false,
   });
 
-  const buildUserInfoFromResult = (result) => ({
+  const buildUserInfoFromResult = (result, isGuest = user?.isGuest || false) => ({
     userId: result.id,
     name: result.name,
     email: result.email,
@@ -221,15 +248,24 @@ export const AuthProvider = ({ children }) => {
     pincode: result.pincode || null,
     latitude: result.latitude || null,
     longitude: result.longitude || null,
-    verified: result.isVerified || false,
+    verified: result.isVerified ?? result.verified ?? false,
     isTwoFactorEnabled: result.isTwoFactorEnabled || false,
-    isGuest: user?.isGuest || false,
+    isGuest,
   });
+
+  const refreshUser = async () => {
+    const response = await api.get('/users/profile');
+    const updatedUser = buildUserInfoFromResult(response.data);
+    localStorage.setItem('user', JSON.stringify(updatedUser));
+    setUser(updatedUser);
+    return updatedUser;
+  };
 
   const value = {
     user,
     login,
     register,
+    registerDeliveryPartner,
     logout,
     guestRegister,
     verifyTwoFactor,
@@ -237,6 +273,7 @@ export const AuthProvider = ({ children }) => {
     updateUserLocation,
     updateLocation,
     setPincode,
+    refreshUser,
     isAuthenticated: !!user,
     loading,
   };

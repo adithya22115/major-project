@@ -27,6 +27,7 @@ const LoginPage = ({ staffOnly = false }) => {
         case 'ADMIN': redirectPath = '/admin/dashboard'; break;
         case 'PHARMACY': redirectPath = user.verified ? '/pharmacy/dashboard' : '/pharmacy/verification'; break;
         case 'DOCTOR': redirectPath = user.verified ? '/doctor/dashboard' : '/doctor/verification'; break;
+        case 'DELIVERY_PARTNER': redirectPath = user.verified ? '/delivery/dashboard' : '/delivery/pending'; break;
         case 'DONOR': redirectPath = '/donor/dashboard'; break;
         case 'RECIPIENT': redirectPath = '/recipient/dashboard'; break;
         default: redirectPath = '/';
@@ -51,19 +52,19 @@ const LoginPage = ({ staffOnly = false }) => {
     try {
       const result = await login(formData.email, formData.password, rememberMe);
       const userRole = result?.user?.role;
-      if (staffOnly && !['DOCTOR', 'PHARMACY', 'ADMIN'].includes(userRole)) {
+      if (staffOnly && !['DOCTOR', 'PHARMACY', 'ADMIN', 'DELIVERY_PARTNER'].includes(userRole)) {
         logout();
         throw new Error('Staff Login is only for doctors, pharmacists, and administrators.');
       }
-      if (isAdmin && userRole !== 'ADMIN') {
+      if (isAdmin && userRole !== 'ADMIN' && !(staffOnly && userRole === 'DELIVERY_PARTNER')) {
         logout();
         throw new Error('This login tab is for administrator accounts only.');
       }
-      if (isDoctor && userRole !== 'DOCTOR') {
+      if (isDoctor && userRole !== 'DOCTOR' && !(staffOnly && userRole === 'DELIVERY_PARTNER')) {
         logout();
         throw new Error('This login tab is for doctor accounts only. Please use Pharmacist or Admin tab.');
       }
-      if (isPharmacy && userRole !== 'PHARMACY') {
+      if (isPharmacy && userRole !== 'PHARMACY' && !(staffOnly && userRole === 'DELIVERY_PARTNER')) {
         logout();
         throw new Error('This login tab is for pharmacy accounts only. Please use Doctor or Admin tab.');
       }

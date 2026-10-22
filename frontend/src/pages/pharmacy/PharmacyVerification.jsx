@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useLocation, Link } from 'react-router-dom';
+import { useLocation, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { submitPharmacyVerification, getMyPharmacyVerification } from '../../services/pharmacyVerificationService';
 import { uploadFile } from '../../services/fileService';
@@ -15,8 +15,9 @@ const inputClass =
 const labelClass = 'block text-sm font-medium text-muted mb-1.5';
 
 const PharmacyVerification = () => {
-  const { user, updateUserLocation } = useAuth();
+  const { user, updateUserLocation, refreshUser } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [existingVerification, setExistingVerification] = useState(null);
@@ -41,6 +42,11 @@ const PharmacyVerification = () => {
     try {
       const data = await getMyPharmacyVerification();
       setExistingVerification(data);
+      if (data?.status === 'APPROVED' && !user?.verified) {
+        await refreshUser();
+        navigate('/pharmacy/dashboard', { replace: true });
+        return;
+      }
       if (data.status === 'REJECTED') {
         setFormData({
           pharmacyName: data.pharmacyName || '',
@@ -70,8 +76,9 @@ const PharmacyVerification = () => {
       setExistingVerification(data);
       toast.success('Status updated');
       if (data?.status === 'APPROVED') {
-        toast.success('🎉 Your pharmacy license has been approved! Reloading...');
-        setTimeout(() => window.location.reload(), 1200);
+        await refreshUser();
+        toast.success('Your pharmacy license has been approved!');
+        navigate('/pharmacy/dashboard', { replace: true });
       }
     } catch (_err) {
       toast.error('Failed to refresh status');

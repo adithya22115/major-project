@@ -12,6 +12,7 @@ const roleBadge = {
   RECIPIENT: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
   PHARMACY:  'bg-purple-500/15 text-purple-400 border-purple-500/30',
   ADMIN:     'bg-amber-500/15 text-amber-400 border-amber-500/30',
+  DELIVERY_PARTNER: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30',
 };
 const UserManagement = () => {
   const [loading, setLoading] = useState(true);
@@ -76,6 +77,7 @@ const UserManagement = () => {
               <option value="RECIPIENT">Recipient</option>
               <option value="PHARMACY">Pharmacy</option>
               <option value="ADMIN">Admin</option>
+              <option value="DELIVERY_PARTNER">Delivery partner</option>
             </select>
           </div>
         </div>

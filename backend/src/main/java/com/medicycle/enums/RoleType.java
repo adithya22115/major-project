@@ -5,5 +5,6 @@ public enum RoleType {
     RECIPIENT,
     PHARMACY,
     ADMIN,
-    DOCTOR
+    DOCTOR,
+    DELIVERY_PARTNER
 }

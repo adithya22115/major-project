@@ -32,6 +32,7 @@ public class MedicineRequestService {
     private final NotificationService notificationService;
     private final AuditService auditService;
     private final EmailService emailService;
+    private final DeliveryCreationService deliveryCreationService;
 
     @Transactional
     public MedicineRequestResponse createRequest(MedicineRequestDto dto, Long recipientId) {
@@ -140,6 +141,7 @@ public class MedicineRequestService {
         if (update.getStatus() == RequestStatus.APPROVED || update.getStatus() == RequestStatus.COMPLETED) {
             medicineRequest.setStatus(RequestStatus.COMPLETED);
             medicineRequest.setApprovedBy(approver);
+            deliveryCreationService.createPharmacyToRecipientDelivery(medicineRequest, approverId);
             notificationService.createNotification(
                     medicineRequest.getRecipient(),
                     "Request Completed",

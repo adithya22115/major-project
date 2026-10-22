@@ -1,0 +1,167 @@
+package com.medicycle.service;
+
+import com.medicycle.dto.request.DeliveryStatusUpdateRequest;
+import com.medicycle.dto.response.DeliveryResponse;
+import com.medicycle.entity.Delivery;
+import com.medicycle.entity.Role;
+import com.medicycle.entity.User;
+import com.medicycle.enums.DeliveryStatus;
+import com.medicycle.enums.DeliveryType;
+import com.medicycle.enums.RoleType;
+import com.medicycle.repository.DeliveryRepository;
+import com.medicycle.repository.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class DeliveryServiceTest {
+
+    @Mock
+    private DeliveryRepository deliveryRepository;
+    @Mock
+    private UserRepository userRepository;
+    @Mock
+    private NotificationService notificationService;
+
+    private DeliveryService deliveryService;
+    private User partner;
+
+    @BeforeEach
+    void setUp() {
+        deliveryService = new DeliveryService(deliveryRepository, userRepository, notificationService);
+        partner = User.builder()
+                .id(10L)
+                .role(Role.builder().roleName(RoleType.PHARMACY).build())
+                .isVerified(true)
+                .build();
+    }
+
+    @Test
+    void acceptDelivery_claimsOnlyWhenConditionalUpdateSucceeds() {
+        Delivery available = Delivery.builder()
+                .id(1L)
+                .deliveryType(DeliveryType.DONOR_TO_PHARMACY)
+                .status(DeliveryStatus.AVAILABLE)
+                .pickupAddress("Pickup")
+                .destinationAddress("Destination")
+                .build();
+        Delivery assigned = Delivery.builder()
+                .id(1L)
+                .deliveryType(DeliveryType.DONOR_TO_PHARMACY)
+                .status(DeliveryStatus.ASSIGNED)
+                .assignedPartner(partner)
+                .pickupAddress("Pickup")
+                .destinationAddress("Destination")
+                .build();
+
+        when(userRepository.findById(10L)).thenReturn(Optional.of(partner));
+        when(deliveryRepository.findById(1L)).thenReturn(Optional.of(available), Optional.of(assigned));
+        when(deliveryRepository.claimAvailable(1L, partner)).thenReturn(1);
+
+        DeliveryResponse result = deliveryService.acceptDelivery(1L, 10L);
+
+        assertEquals(DeliveryStatus.ASSIGNED, result.getStatus());
+        assertEquals(10L, result.getAssignedPartnerId());
+        verify(deliveryRepository).claimAvailable(1L, partner);
+    }
+
+    @Test
+    void acceptDelivery_returnsConflictWhenAnotherPartnerWins() {
+        Delivery available = Delivery.builder()
+                .id(1L)
+                .deliveryType(DeliveryType.DONOR_TO_PHARMACY)
+                .status(DeliveryStatus.AVAILABLE)
+                .pickupAddress("Pickup")
+                .destinationAddress("Destination")
+                .build();
+        when(userRepository.findById(10L)).thenReturn(Optional.of(partner));
+        when(deliveryRepository.findById(1L)).thenReturn(Optional.of(available));
+        when(deliveryRepository.claimAvailable(1L, partner)).thenReturn(0);
+
+        assertThrows(IllegalStateException.class, () -> deliveryService.acceptDelivery(1L, 10L));
+    }
+
+    @Test
+    void acceptDelivery_isIdempotentForWinningPartner() {
+        Delivery assigned = Delivery.builder()
+                .id(1L)
+                .deliveryType(DeliveryType.DONOR_TO_PHARMACY)
+                .status(DeliveryStatus.ASSIGNED)
+                .assignedPartner(partner)
+                .pickupAddress("Pickup")
+                .destinationAddress("Destination")
+                .build();
+        when(userRepository.findById(10L)).thenReturn(Optional.of(partner));
+        when(deliveryRepository.findById(1L)).thenReturn(Optional.of(assigned));
+
+        DeliveryResponse result = deliveryService.acceptDelivery(1L, 10L);
+
+        assertEquals(DeliveryStatus.ASSIGNED, result.getStatus());
+        verify(deliveryRepository, never()).claimAvailable(anyLong(), any(User.class));
+    }
+
+    @Test
+    void updateStatus_rejectsAnotherPartnersDelivery() {
+        User otherPartner = User.builder().id(99L).build();
+        Delivery delivery = Delivery.builder()
+                .id(1L)
+                .status(DeliveryStatus.ASSIGNED)
+                .assignedPartner(otherPartner)
+                .deliveryType(DeliveryType.DONOR_TO_PHARMACY)
+                .pickupAddress("Pickup")
+                .destinationAddress("Destination")
+                .build();
+        DeliveryStatusUpdateRequest request = new DeliveryStatusUpdateRequest();
+        request.setStatus(DeliveryStatus.IN_TRANSIT);
+
+        when(userRepository.findById(10L)).thenReturn(Optional.of(partner));
+        when(deliveryRepository.findById(1L)).thenReturn(Optional.of(delivery));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> deliveryService.updateStatus(1L, 10L, request));
+    }
+
+    @Test
+    void unverifiedPartnerCannotListOrAccept() {
+        partner.setVerified(false);
+        when(userRepository.findById(10L)).thenReturn(Optional.of(partner));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> deliveryService.getAssignedDeliveries(10L, org.springframework.data.domain.PageRequest.of(0, 10)));
+    }
+
+    @Test
+    void notifyEligiblePartnersNotifiesOnlyVerifiedPharmacies() {
+        User unverified = User.builder()
+                .id(11L)
+                .role(Role.builder().roleName(RoleType.PHARMACY).build())
+                .isVerified(false)
+                .build();
+        Delivery delivery = Delivery.builder()
+                .id(1L)
+                .status(DeliveryStatus.AVAILABLE)
+                .deliveryType(DeliveryType.DONOR_TO_PHARMACY)
+                .pickupAddress("Pickup")
+                .destinationAddress("Destination")
+                .build();
+        when(deliveryRepository.findById(1L)).thenReturn(Optional.of(delivery));
+        when(userRepository.findByRole_RoleName(RoleType.PHARMACY)).thenReturn(List.of(partner, unverified));
+
+        deliveryService.notifyEligiblePartners(1L);
+
+        verify(notificationService).createNotificationIfAbsentRecently(
+                eq(partner), eq("Delivery available"), anyString(), eq("DELIVERY_AVAILABLE"), any());
+        verify(notificationService, never()).createNotificationIfAbsentRecently(
+                eq(unverified), anyString(), anyString(), anyString(), any());
+    }
+}

@@ -63,6 +63,12 @@ const Sidebar = ({ mobileOpen = false, onNavigate }) => {
           ] : []),
           { icon: User,            label: 'Profile',   path: '/profile' },
         ];
+      case 'DELIVERY_PARTNER':
+        return [
+          { icon: LayoutDashboard, label: 'Dashboard', path: '/delivery/dashboard' },
+          { icon: History, label: 'History', path: '/delivery/history' },
+          { icon: User, label: 'Profile', path: '/profile' },
+        ];
       default:
         return [];
     }

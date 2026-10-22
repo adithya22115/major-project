@@ -1,6 +1,7 @@
 package com.medicycle.service;
 
 import com.medicycle.dto.request.GuestRegisterRequest;
+import com.medicycle.dto.request.DeliveryPartnerRegistrationRequest;
 import com.medicycle.dto.request.LoginRequest;
 import com.medicycle.dto.request.RegisterRequest;
 import com.medicycle.dto.response.AuthResponse;
@@ -141,6 +142,32 @@ public class AuthService {
                 .longitude(user.getLongitude())
                 .verified(user.isVerified())
                 .twoFactorRequired(false)
+                .build();
+    }
+
+    @Transactional
+    public AuthResponse registerDeliveryPartner(DeliveryPartnerRegistrationRequest request) {
+        RegisterRequest securedRequest = new RegisterRequest();
+        securedRequest.setName(request.getName());
+        securedRequest.setEmail(request.getEmail().trim().toLowerCase());
+        securedRequest.setPhone(request.getPhone());
+        securedRequest.setPassword(request.getPassword());
+        securedRequest.setRole(RoleType.DELIVERY_PARTNER);
+        AuthResponse response = register(securedRequest);
+        return AuthResponse.builder()
+                .token(response.getToken())
+                .refreshToken(response.getRefreshToken())
+                .userId(response.getUserId())
+                .name(response.getName())
+                .email(response.getEmail())
+                .role(response.getRole())
+                .city(response.getCity())
+                .state(response.getState())
+                .pincode(response.getPincode())
+                .latitude(response.getLatitude())
+                .longitude(response.getLongitude())
+                .verified(false)
+                .twoFactorRequired(response.isTwoFactorRequired())
                 .build();
     }
 
