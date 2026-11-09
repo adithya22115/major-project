@@ -2,18 +2,29 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { getDonations } from '../../services/donationService';
+import { getProfile, updateProfile } from '../../services/userService';
 import StatsCard from '../../components/common/StatsCard';
 import StatusBadge from '../../components/common/StatusBadge';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import { toast } from 'react-hot-toast';
-import { Gift, CheckCircle, Clock, XCircle, Plus } from 'lucide-react';
+import { Gift, CheckCircle, Clock, XCircle, Plus, MapPin, Save, Loader2 } from 'lucide-react';
+
+const inputClass =
+  'w-full px-3 py-2 bg-surface2 border border-theme rounded-lg text-sm text-primary placeholder-subtle focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500';
 
 const DonorDashboard = () => {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [loading, setLoading] = useState(true);
   const [donations, setDonations] = useState([]);
   const [stats, setStats] = useState({ total: 0, approved: 0, pending: 0, rejected: 0 });
+  const [profile, setProfile] = useState(null);
+  const [addressForm, setAddressForm] = useState({ address: '', city: '', state: '', pincode: '' });
+  const [savingAddress, setSavingAddress] = useState(false);
+
+  const addressComplete = Boolean(
+    addressForm.address.trim() && addressForm.city.trim() && addressForm.pincode.trim()
+  );
 
   useEffect(() => {
     const fetchDashboardData = async () => {
@@ -33,6 +44,47 @@ const DonorDashboard = () => {
     };
     fetchDashboardData();
   }, []);
+
+  useEffect(() => {
+    const fetchAddress = async () => {
+      try {
+        const data = await getProfile();
+        setProfile(data);
+        setAddressForm({
+          address: data.address || '',
+          city: data.city || '',
+          state: data.state || '',
+          pincode: data.pincode || '',
+        });
+      } catch (_err) {
+        toast.error('Failed to load your pickup address');
+      }
+    };
+    fetchAddress();
+  }, []);
+
+  const handleAddressChange = (e) => {
+    setAddressForm({ ...addressForm, [e.target.name]: e.target.value });
+  };
+
+  const handleSaveAddress = async (e) => {
+    e.preventDefault();
+    if (!addressComplete) {
+      toast.error('Street address, city and pincode are required so the QR and delivery partner use your location');
+      return;
+    }
+    setSavingAddress(true);
+    try {
+      const updated = await updateProfile(addressForm);
+      setProfile(updated);
+      if (refreshUser) await refreshUser();
+      toast.success('Pickup address updated. New QR codes and pickup jobs will use this address.');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update your address');
+    } finally {
+      setSavingAddress(false);
+    }
+  };
 
   if (loading) return <LoadingSpinner />;
 
@@ -108,6 +160,77 @@ const DonorDashboard = () => {
 
         {/* Sidebar cards */}
         <div className="space-y-5">
+          {/* Pickup Address */}
+          <div className="bg-surface rounded-xl shadow-sm border border-theme p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-base font-semibold text-primary flex items-center gap-2">
+                <MapPin className="h-4 w-4 text-blue-400" /> Pickup Address
+              </h3>
+              <span className={`text-xs font-medium ${addressComplete ? 'text-emerald-400' : 'text-amber-400'}`}>
+                {addressComplete ? 'Complete' : 'Required'}
+              </span>
+            </div>
+            <p className="text-xs text-muted">
+              This address is printed in your donation QR code and shared with the delivery partner who collects the medicine.
+            </p>
+            {!addressComplete && (
+              <p className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-lg p-2">
+                Complete street address, city and pincode to enable pickup and QR generation.
+              </p>
+            )}
+            <form onSubmit={handleSaveAddress} className="space-y-2.5">
+              <input
+                name="address"
+                type="text"
+                className={inputClass}
+                placeholder="House / building, street address"
+                value={addressForm.address}
+                onChange={handleAddressChange}
+              />
+              <div className="grid grid-cols-2 gap-2.5">
+                <input
+                  name="city"
+                  type="text"
+                  className={inputClass}
+                  placeholder="City"
+                  value={addressForm.city}
+                  onChange={handleAddressChange}
+                />
+                <input
+                  name="state"
+                  type="text"
+                  className={inputClass}
+                  placeholder="State"
+                  value={addressForm.state}
+                  onChange={handleAddressChange}
+                />
+              </div>
+              <input
+                name="pincode"
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                className={inputClass}
+                placeholder="Pincode"
+                value={addressForm.pincode}
+                onChange={handleAddressChange}
+              />
+              <button
+                type="submit"
+                disabled={savingAddress}
+                className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium transition-colors disabled:opacity-60"
+              >
+                {savingAddress ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                {savingAddress ? 'Saving...' : 'Save Address'}
+              </button>
+            </form>
+            {profile?.phone ? (
+              <p className="text-[11px] text-subtle">Pickup contact number: {profile.phone}</p>
+            ) : (
+              <p className="text-[11px] text-amber-400">Add a phone number in your profile so the delivery partner can call you.</p>
+            )}
+          </div>
+
           {/* Quick Actions */}
           <div className="bg-surface rounded-xl shadow-sm border border-theme p-6">
             <h3 className="text-base font-semibold text-primary mb-4">Quick Actions</h3>

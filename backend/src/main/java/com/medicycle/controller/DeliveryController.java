@@ -1,8 +1,12 @@
 package com.medicycle.controller;
 
+import com.medicycle.dto.request.DeliveryReceiptRejectionRequest;
+import com.medicycle.dto.request.DeliveryReceiptRequest;
 import com.medicycle.dto.request.DeliveryStatusUpdateRequest;
 import com.medicycle.dto.request.DeliveryLocationUpdateRequest;
 import com.medicycle.dto.response.DeliveryAvailabilityResponse;
+import com.medicycle.dto.response.DeliveryReceiptQrResponse;
+import com.medicycle.dto.response.DeliveryReceiptResponse;
 import com.medicycle.dto.response.DeliveryResponse;
 import com.medicycle.security.UserPrincipal;
 import com.medicycle.service.DeliveryService;
@@ -16,6 +20,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/deliveries")
@@ -47,6 +53,51 @@ public class DeliveryController {
             @RequestParam(defaultValue = "20") int size,
             @AuthenticationPrincipal UserPrincipal principal) {
         return ResponseEntity.ok(deliveryService.getAssignedDeliveries(principal.getId(), pageable(page, size)));
+    }
+
+    /** Pharmacist queue: deliveries on the way to / waiting for this pharmacy. */
+    @GetMapping("/incoming")
+    @PreAuthorize("@userSecurity.isVerifiedPharmacy(authentication)")
+    public ResponseEntity<List<DeliveryResponse>> getIncoming(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(deliveryService.getIncomingDeliveries(principal.getId()));
+    }
+
+    /** Pharmacist history: deliveries already received into inventory. */
+    @GetMapping("/received")
+    @PreAuthorize("@userSecurity.isVerifiedPharmacy(authentication)")
+    public ResponseEntity<List<DeliveryResponse>> getReceived(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(deliveryService.getReceivedDeliveries(principal.getId()));
+    }
+
+    /** Pharmacist physically verifies the medicine and adds it to inventory exactly once. */
+    @PostMapping("/{id}/receive")
+    @PreAuthorize("@userSecurity.isVerifiedPharmacy(authentication)")
+    public ResponseEntity<DeliveryReceiptResponse> confirmReceipt(
+            @PathVariable Long id,
+            @Valid @RequestBody DeliveryReceiptRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(deliveryService.confirmReceipt(id, principal.getId(), request));
+    }
+
+    /** Pharmacist rejects the physical medicine; inventory is never touched. */
+    @PostMapping("/{id}/reject-receipt")
+    @PreAuthorize("@userSecurity.isVerifiedPharmacy(authentication)")
+    public ResponseEntity<DeliveryResponse> rejectReceipt(
+            @PathVariable Long id,
+            @Valid @RequestBody DeliveryReceiptRejectionRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(deliveryService.rejectReceipt(id, principal.getId(), request));
+    }
+
+    /** Authorized inventory QR data, available only after receipt confirmation. */
+    @GetMapping("/{id}/receipt-qr")
+    @PreAuthorize("@userSecurity.isVerifiedPharmacy(authentication)")
+    public ResponseEntity<DeliveryReceiptQrResponse> getReceiptQr(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(deliveryService.getReceiptQr(id, principal.getId()));
     }
 
     @PutMapping("/{id}/status")

@@ -15,6 +15,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+
 @Service
 @RequiredArgsConstructor
 public class VerificationService {
@@ -22,7 +24,6 @@ public class VerificationService {
     private final VerificationRepository verificationRepository;
     private final MedicineDonationRepository donationRepository;
     private final UserRepository userRepository;
-    private final InventoryService inventoryService;
     private final NotificationService notificationService;
     private final AuditService auditService;
     private final EmailService emailService;
@@ -51,8 +52,12 @@ public class VerificationService {
 
         boolean isApproved = request.getResult() == VerificationResult.APPROVED;
         if (isApproved) {
+            if (donation.getExpiryDate() != null && donation.getExpiryDate().isBefore(LocalDate.now())) {
+                throw new IllegalStateException("Expired medicine cannot be accepted");
+            }
             donation.setStatus(DonationStatus.APPROVED);
-            inventoryService.addAvailableQuantity(donation.getMedicine(), donation.getQuantity());
+            // Acceptance only agrees to receive the medicine. Inventory is credited later,
+            // after the pharmacy physically verifies and confirms receipt of the delivery.
             notificationService.createNotification(
                     donation.getDonor(),
                     "Donation Approved",
@@ -76,7 +81,10 @@ public class VerificationService {
                 request.getRemarks());
 
         donationRepository.save(donation);
-        deliveryCreationService.createDonorToPharmacyDelivery(donation, verifierId);
+        if (isApproved) {
+            // Only an approved donation needs a pickup job for the delivery partner.
+            deliveryCreationService.createDonorToPharmacyDelivery(donation, verifierId);
+        }
         auditService.log(verifier, "DONATION_VERIFIED", "MedicineDonation", donation.getId());
 
         return DtoMapper.toVerificationResponse(verification);

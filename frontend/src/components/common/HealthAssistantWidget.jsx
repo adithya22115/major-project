@@ -154,7 +154,7 @@ const HealthAssistantWidget = () => {
         { role: 'user', content: messageText },
         { role: 'assistant', content: response.aiResponse },
       ].slice(-MAX_MEMORY_MESSAGES));
-    } catch (err) {
+    } catch (_err) {
       setMessages(prev => [
         ...prev,
         {

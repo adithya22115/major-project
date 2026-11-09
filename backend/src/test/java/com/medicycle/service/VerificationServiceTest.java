@@ -85,9 +85,10 @@ class VerificationServiceTest {
         assertNotNull(result);
         assertEquals(VerificationResult.APPROVED, result.getResult());
         assertEquals(DonationStatus.APPROVED, donation.getStatus());
-        verify(inventoryService).addAvailableQuantity(medicine, 10);
+        verify(inventoryService, never()).addAvailableQuantity(any(), anyInt());
         verify(notificationService).createNotification(eq(donor), eq("Donation Approved"),
                 anyString(), eq("DONATION"));
+        verify(deliveryCreationService).createDonorToPharmacyDelivery(donation, 2L);
         verify(auditService).log(eq(verifier), eq("DONATION_VERIFIED"), eq("MedicineDonation"), eq(1L));
     }
 
@@ -113,8 +114,27 @@ class VerificationServiceTest {
         assertEquals(VerificationResult.REJECTED, result.getResult());
         assertEquals(DonationStatus.REJECTED, donation.getStatus());
         verify(inventoryService, never()).addAvailableQuantity(any(), anyInt());
+        verify(deliveryCreationService, never()).createDonorToPharmacyDelivery(any(), anyLong());
         verify(notificationService).createNotification(eq(donor), eq("Donation Rejected"),
                 anyString(), eq("DONATION"));
+    }
+
+    @Test
+    void verifyDonation_shouldThrow_whenApprovingExpiredMedicine() {
+        donation.setExpiryDate(java.time.LocalDate.now().minusDays(1));
+        VerificationRequest request = new VerificationRequest();
+        request.setResult(VerificationResult.APPROVED);
+
+        Verification savedVerification = Verification.builder()
+                .id(1L).donation(donation).verifiedBy(verifier)
+                .result(VerificationResult.APPROVED).build();
+        when(donationRepository.findById(1L)).thenReturn(Optional.of(donation));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(verifier));
+        when(verificationRepository.save(any(Verification.class))).thenReturn(savedVerification);
+
+        assertThrows(IllegalStateException.class,
+                () -> verificationService.verifyDonation(1L, request, 2L));
+        verify(deliveryCreationService, never()).createDonorToPharmacyDelivery(any(), anyLong());
     }
 
     @Test

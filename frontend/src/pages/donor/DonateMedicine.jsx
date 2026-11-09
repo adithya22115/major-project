@@ -11,7 +11,6 @@ const DonateMedicine = () => {
   const [analyzing, setAnalyzing] = useState(false);
   const [imageDecision, setImageDecision] = useState(null);
   const [fieldConfidence, setFieldConfidence] = useState({});
-  
   const [formData, setFormData] = useState({
     medicineName: '',
     manufacturer: '',
@@ -26,7 +25,7 @@ const DonateMedicine = () => {
     condition: 'SEALED',
     remarks: ''
   });
-  
+
   const [images, setImages] = useState([]);
   const [previewUrl, setPreviewUrl] = useState('');
   const [scanMessage, setScanMessage] = useState('');
@@ -51,25 +50,29 @@ const DonateMedicine = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (imageDecision === 'REJECT') {
+      toast.error('This medicine is expired and cannot be donated.');
+      return;
+    }
     // Validate expiry date is in future
     if (new Date(formData.expiryDate) <= new Date()) {
       toast.error('Expiry date must be in the future');
       return;
     }
-    
+
     setLoading(true);
-    
+
     try {
       const data = new FormData();
       Object.keys(formData).forEach(key => {
         data.append(key, formData[key]);
       });
-      
+
       // Append images
       images.forEach(img => {
         data.append('images', img);
       });
-      
+
       await createDonation(data);
       toast.success('Donation submitted successfully!');
       navigate('/donor/donations');
@@ -135,7 +138,7 @@ const DonateMedicine = () => {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        
+
         {/* Medicine Information Section */}
         <div className="bg-surface rounded-xl shadow-sm border border-theme p-6 sm:p-8">
           <h2 className="text-lg font-semibold text-primary mb-5 pb-3 border-b border-theme">Medicine Information</h2>
@@ -144,12 +147,12 @@ const DonateMedicine = () => {
               <label className={labelClass}>Medicine Name *</label>
               <input type="text" name="medicineName" required value={formData.medicineName} onChange={handleChange} className={inputClass} placeholder="e.g. Paracetamol 500mg" />
             </div>
-            
+
             <div>
               <label className={labelClass}>Manufacturer</label>
               <input type="text" name="manufacturer" value={formData.manufacturer} onChange={handleChange} className={inputClass} placeholder="e.g. GSK" />
             </div>
-            
+
             <div>
               <label className={labelClass}>Category *</label>
               <select name="category" value={formData.category} onChange={handleChange} className={inputClass}>
@@ -162,19 +165,19 @@ const DonateMedicine = () => {
                 <option value="OTHER">Other</option>
               </select>
             </div>
-            
+
             <div>
               <label className={labelClass}>Dosage</label>
               <input type="text" name="dosage" value={formData.dosage} onChange={handleChange} className={inputClass} placeholder="e.g. 500mg, 10ml" />
             </div>
-            
+
             <div className="flex items-center mt-6">
               <input type="checkbox" id="requiresPrescription" name="requiresPrescription" checked={formData.requiresPrescription} onChange={handleChange} className="h-4 w-4 bg-surface2 border-theme rounded text-blue-600 focus:ring-blue-500" />
               <label htmlFor="requiresPrescription" className="ml-2 block text-sm text-primary">
                 This medicine requires a doctor's prescription
               </label>
             </div>
-            
+
             <div className="col-span-1 md:col-span-2">
               <label className={labelClass}>Description (Optional)</label>
               <textarea name="description" rows="2" value={formData.description} onChange={handleChange} className={inputClass} placeholder="Any specific details about the medicine..."></textarea>
@@ -190,22 +193,22 @@ const DonateMedicine = () => {
               <label className={labelClass}>Quantity (Units/Strips) *</label>
               <input type="number" name="quantity" min="1" required value={formData.quantity} onChange={handleChange} className={inputClass} />
             </div>
-            
+
             <div>
               <label className={labelClass}>Batch Number *</label>
               <input type="text" name="batchNumber" required value={formData.batchNumber} onChange={handleChange} className={inputClass} />
             </div>
-            
+
             <div>
               <label className={labelClass}>Manufacture Date (Optional)</label>
               <input type="month" name="manufactureDate" value={formData.manufactureDate} onChange={handleChange} className={inputClass} />
             </div>
-            
+
             <div>
               <label className={labelClass}>Expiry Date *</label>
               <input type="month" name="expiryDate" required value={formData.expiryDate} onChange={handleChange} className={inputClass} />
             </div>
-            
+
             <div className="col-span-1 md:col-span-2">
               <label className={labelClass}>Condition *</label>
               <div className="flex gap-4">
@@ -290,18 +293,17 @@ const DonateMedicine = () => {
               </button>
             )}
             {imageDecision && (
-              <div className={`mt-3 rounded-lg border p-3 text-sm ${
-                imageDecision === 'CONTINUE' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+              <div className={`mt-3 rounded-lg border p-3 text-sm ${imageDecision === 'CONTINUE' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
                   : imageDecision === 'REJECT' ? 'border-red-500/30 bg-red-500/10 text-red-400'
-                  : 'border-amber-500/30 bg-amber-500/10 text-amber-400'
-              }`}>
+                    : 'border-amber-500/30 bg-amber-500/10 text-amber-400'
+                }`}>
                 {imageDecision === 'CONTINUE' && 'Packaging found. Expiry is valid. Continue with pharmacist verification.'}
                 {imageDecision === 'REJECT' && 'The extracted expiry appears expired. Review it manually; pharmacy verification remains authoritative.'}
                 {imageDecision === 'MANUAL_VERIFICATION' && 'Packaging or expiry could not be read. Submit only for manual pharmacist verification.'}
               </div>
             )}
           </div>
-          
+
           <div>
             <label className={labelClass}>Additional Remarks</label>
             <textarea name="remarks" rows="3" value={formData.remarks} onChange={handleChange} className={inputClass} placeholder="Any other notes for the pharmacy reviewing this donation..."></textarea>
@@ -318,7 +320,7 @@ const DonateMedicine = () => {
             Submit Donation
           </button>
         </div>
-        
+
       </form>
     </div>
   );

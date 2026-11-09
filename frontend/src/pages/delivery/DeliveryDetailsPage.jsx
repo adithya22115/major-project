@@ -4,6 +4,7 @@ import { toast } from 'react-hot-toast';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import DeliveryMap from '../../components/common/DeliveryMap';
 import { getAssignedDeliveries, updateDeliveryLocation, updateDeliveryStatus } from '../../services/deliveryService';
+import { ArrowRight, MapPin, Phone } from 'lucide-react';
 
 const DeliveryDetailsPage = () => {
   const { id } = useParams();
@@ -66,6 +67,10 @@ const DeliveryDetailsPage = () => {
     finally { setUpdating(false); }
   };
 
+  const telHref = (phone) => `tel:${String(phone).replace(/[^\d+]/g, '')}`;
+  const place = (address, city, state, pincode) =>
+    [address, city, state, pincode].filter(Boolean).join(', ');
+
   if (loading) return <LoadingSpinner />;
   if (!delivery) return <div className="text-center text-muted">Delivery not found or no longer assigned to you.</div>;
   return (
@@ -74,16 +79,66 @@ const DeliveryDetailsPage = () => {
       <div className="bg-surface border border-theme rounded-2xl p-6 space-y-4">
         <h1 className="text-2xl font-bold text-primary">Delivery #{delivery.id}</h1>
         <p className="text-muted">{delivery.deliveryType.replaceAll('_', ' ')}</p>
-        <p className="text-primary"><strong>Medicine:</strong> {delivery.medicineName || 'Medicine'} · {delivery.quantity || '-'} units</p>
-        <p className="text-primary"><strong>Pickup:</strong> {delivery.pickupAddress}, {delivery.pickupCity}</p>
-        <p className="text-muted text-sm">{delivery.pickupContactName || 'Authorized pickup contact'} · {delivery.pickupContactPhone || 'Phone unavailable'}</p>
-        <p className="text-primary"><strong>Destination:</strong> {delivery.destinationAddress}, {delivery.destinationCity}</p>
-        <p className="text-muted text-sm">{delivery.destinationContactName || 'Authorized recipient'} · {delivery.destinationContactPhone || 'Phone unavailable'}</p>
+        {(delivery.medicineName || delivery.quantity) && (
+          <p className="text-sm text-primary">
+            {delivery.medicineName}{delivery.batchNumber ? ` · Batch ${delivery.batchNumber}` : ''}{delivery.quantity ? ` · ${delivery.quantity} units` : ''}
+          </p>
+        )}
+
+        {delivery.routeInstruction && (
+          <p className="flex items-start gap-2 rounded-xl bg-blue-500/5 border border-blue-500/20 p-3 text-sm text-primary">
+            <MapPin className="h-4 w-4 text-blue-400 shrink-0 mt-0.5" />
+            <span>{delivery.routeInstruction}</span>
+          </p>
+        )}
+
+        <div className="rounded-xl border border-theme/60 bg-surface2/30 p-4 space-y-1">
+          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-400">1 · Pickup first</p>
+          <p className="text-primary"><strong>Address:</strong> {place(delivery.pickupAddress, delivery.pickupCity, delivery.pickupState, delivery.pickupPincode)}</p>
+          <p className="text-primary">
+            <strong>Contact:</strong> {delivery.pickupContactName || 'Not shared'}
+            {delivery.pickupContactPhone && (
+              <a href={telHref(delivery.pickupContactPhone)} className="ml-2 inline-flex items-center gap-1 text-blue-400 font-medium">
+                <Phone className="h-3.5 w-3.5" /> {delivery.pickupContactPhone}
+              </a>
+            )}
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-theme/60 bg-surface2/30 p-4 space-y-1">
+          <p className="text-xs font-semibold uppercase tracking-wide text-indigo-400 flex items-center gap-1">
+            <ArrowRight className="h-3.5 w-3.5" /> 2 · Then deliver to
+          </p>
+          <p className="text-primary"><strong>Address:</strong> {place(delivery.destinationAddress, delivery.destinationCity, delivery.destinationState, delivery.destinationPincode)}</p>
+          <p className="text-primary">
+            <strong>Contact:</strong> {delivery.destinationContactName || 'Not shared'}
+            {delivery.destinationContactPhone && (
+              <a href={telHref(delivery.destinationContactPhone)} className="ml-2 inline-flex items-center gap-1 text-blue-400 font-medium">
+                <Phone className="h-3.5 w-3.5" /> {delivery.destinationContactPhone}
+              </a>
+            )}
+          </p>
+        </div>
+
+        {delivery.deliveryNotes && <p className="text-sm text-muted">{delivery.deliveryNotes}</p>}
         <p className="text-muted">Status: {delivery.status.replaceAll('_', ' ')}</p>
         {locationError && <p className="text-sm text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-lg p-3">{locationError}</p>}
         {routeInfo && <p className="text-sm text-blue-400">Current route: {routeInfo.distance || 'distance unavailable'} · ETA {routeInfo.duration || 'unavailable'}</p>}
-        {delivery.status === 'ASSIGNED' && <button disabled={updating} onClick={() => advance('IN_TRANSIT')} className="px-4 py-2 rounded-lg bg-blue-600 text-white">Mark picked up</button>}
-        {delivery.status === 'IN_TRANSIT' && <button disabled={updating} onClick={() => advance('DELIVERED')} className="px-4 py-2 rounded-lg bg-emerald-600 text-white">Mark delivered</button>}
+        {delivery.status === 'ASSIGNED' && (
+          <button disabled={updating} onClick={() => advance('IN_TRANSIT')} className="px-4 py-2 rounded-lg bg-blue-600 text-white disabled:opacity-60">
+            Confirm Pickup
+          </button>
+        )}
+        {delivery.status === 'IN_TRANSIT' && (
+          <button disabled={updating} onClick={() => advance('DELIVERED')} className="px-4 py-2 rounded-lg bg-emerald-600 text-white disabled:opacity-60">
+            Confirm Arrival / Hand Over Medicine
+          </button>
+        )}
+        {delivery.status === 'DELIVERED' && (
+          <p className="text-sm text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-3">
+            Handed over at the pharmacy. The pharmacist is verifying the medicine and confirming receipt.
+          </p>
+        )}
       </div>
       <div className="bg-surface border border-theme rounded-2xl p-4">
         <h2 className="text-lg font-semibold text-primary mb-3">

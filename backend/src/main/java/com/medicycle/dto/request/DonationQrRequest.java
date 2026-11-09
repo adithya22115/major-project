@@ -7,7 +7,7 @@ import lombok.Data;
 @Data
 public class DonationQrRequest {
     @NotBlank private String medicineName;
-    @NotBlank private String batchNumber;
+    private String batchNumber;
     @NotBlank private String expiryDate;
     @NotNull private Integer quantity;
     private String packagingPhotoUrl;

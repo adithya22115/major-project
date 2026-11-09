@@ -60,7 +60,7 @@ export const useEmailCheck = (email) => {
           setExists(false);
           setIsAvailable(false);
         }
-      } catch (err) {
+      } catch (_err) {
         if (cancelRef.current) return;
         // If network error occurred, do not completely block, but warn
         setStatus('IDLE');

@@ -4,7 +4,7 @@ import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import StatusBadge from '../../components/common/StatusBadge';
 import { toast } from 'react-hot-toast';
-import { ClipboardList, Check, X } from 'lucide-react';
+import { ClipboardList, Check, X, QrCode, ScanLine } from 'lucide-react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { scanDonationQr } from '../../services/donationQrService';
 
@@ -14,6 +14,7 @@ const PharmacyRequests = () => {
   const [scanRequest, setScanRequest] = useState(null);
   const [scanError, setScanError] = useState('');
   const [scanLoading, setScanLoading] = useState(false);
+  const [scanResult, setScanResult] = useState(null);
   const [rejectModal, setRejectModal] = useState(null);
   const [rejectRemarks, setRejectRemarks] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
@@ -22,19 +23,25 @@ const PharmacyRequests = () => {
     fetchRequests();
   }, []);
 
+  useEffect(() => () => {
+    const scanner = window.__medicycleQrScanner;
+    if (scanner) scanner.stop().catch(() => {}).finally(() => scanner.clear());
+    window.__medicycleQrScanner = null;
+  }, []);
+
   const fetchRequests = async () => {
     try {
       setLoading(true);
       const data = await getRequests();
       setRequests(data);
-    } catch (err) {
+    } catch (_err) {
       toast.error('Failed to load requests');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleAction = async (id, status, remarks) => {
+  const _handleAction = async (id, status, remarks) => {
     try {
       await updateRequestStatus(id, { status, remarks });
       toast.success(
@@ -88,7 +95,10 @@ const PharmacyRequests = () => {
   const openScanner = (request) => {
     setScanRequest(request);
     setScanError('');
+    setScanResult(null);
     setTimeout(() => {
+      const container = document.getElementById('donation-qr-reader');
+      if (container) container.innerHTML = '';
       const scanner = new Html5Qrcode('donation-qr-reader');
       window.__medicycleQrScanner = scanner;
       scanner.start(
@@ -99,7 +109,8 @@ const PharmacyRequests = () => {
           window.__medicycleQrScanner = null;
           setScanLoading(true);
           try {
-            await scanDonationQr(decodedText, request.id);
+            const result = await scanDonationQr(decodedText, request.id);
+            setScanResult(result);
             toast.success('QR verified. Medicine dispensed successfully.');
             setScanRequest(null);
             fetchRequests();
@@ -120,8 +131,29 @@ const PharmacyRequests = () => {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-primary">Medicine Requests</h1>
-        <p className="text-muted mt-1">Review and process medicine requests from recipients.</p>
+        <p className="text-muted mt-1">
+          Review requests, then scan the donation QR printed on the medicine package with{' '}
+          <span className="inline-flex items-center gap-1 font-medium text-primary"><ScanLine className="h-3.5 w-3.5" /> Scan QR</span>{' '}
+          to approve and dispense it at handoff.
+        </p>
       </div>
+
+      {scanResult && (
+        <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4 flex items-start justify-between gap-4">
+          <div>
+            <p className="text-sm font-bold text-emerald-400 flex items-center gap-2">
+              <Check className="h-4 w-4" /> Request #{scanResult.requestId} dispensed after QR verification
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-1 text-xs mt-2 text-muted">
+              <span>Medicine: <span className="text-primary font-medium">{scanResult.medicineName}</span></span>
+              <span>Batch: <span className="text-primary font-medium font-mono">{scanResult.batchNumber || 'N/A'}</span></span>
+              <span>Expiry: <span className="text-primary font-medium">{scanResult.expiryDate || 'N/A'}</span></span>
+              <span>Quantity: <span className="text-primary font-medium">{scanResult.quantity}</span></span>
+            </div>
+          </div>
+          <button onClick={() => setScanResult(null)} className="text-muted hover:text-primary text-xl leading-none">×</button>
+        </div>
+      )}
 
       <div className="bg-surface rounded-xl shadow-sm border border-theme overflow-hidden">
         {requests.length === 0 ? (
@@ -156,28 +188,35 @@ const PharmacyRequests = () => {
                       <StatusBadge status={request.status} />
                     </td>
                     <td className="px-6 py-4">
-                      {request.status === 'PENDING' && (
-                        <div className="flex gap-2">
-                          <button 
-                            onClick={() => handleApproveForQr(request.id)}
-                            className="p-1.5 bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 border border-emerald-500/30 rounded transition-colors"
-                            title="Approve"
+                      {(request.status === 'PENDING' || request.status === 'APPROVED') && (
+                        <div className="flex items-center gap-2">
+                          {request.status === 'PENDING' && (
+                            <>
+                              <button 
+                                onClick={() => handleApproveForQr(request.id)}
+                                className="p-1.5 bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 border border-emerald-500/30 rounded transition-colors"
+                                title="Approve for pickup"
+                              >
+                                <Check className="h-4 w-4" />
+                              </button>
+                              <button 
+                                onClick={() => { setRejectModal(request); setRejectRemarks(''); }}
+                                className="p-1.5 bg-red-500/15 text-red-400 hover:bg-red-500/25 border border-red-500/30 rounded transition-colors"
+                                title="Reject Request"
+                              >
+                                <X className="h-4 w-4" />
+                              </button>
+                            </>
+                          )}
+                          <button
+                            onClick={() => openScanner(request)}
+                            className="px-3 py-1.5 bg-indigo-600 text-white hover:bg-indigo-500 rounded text-xs font-medium transition-colors shadow-md shadow-indigo-600/20 flex items-center gap-1.5"
+                            title="Scan donation QR to approve and dispense"
                           >
-                            <Check className="h-4 w-4" />
-                          </button>
-                          <button 
-                            onClick={() => { setRejectModal(request); setRejectRemarks(''); }}
-                            className="p-1.5 bg-red-500/15 text-red-400 hover:bg-red-500/25 border border-red-500/30 rounded transition-colors"
-                            title="Reject Request"
-                          >
-                            <X className="h-4 w-4" />
+                            <QrCode className="h-4 w-4" />
+                            Scan QR
                           </button>
                         </div>
-                      )}
-                      {request.status === 'APPROVED' && (
-                        <button onClick={() => openScanner(request)} className="px-3 py-1.5 bg-indigo-600 text-white hover:bg-indigo-500 rounded text-xs font-medium transition-colors shadow-md shadow-indigo-600/20">
-                          Scan Donation QR
-                        </button>
                       )}
                     </td>
                   </tr>
@@ -200,8 +239,19 @@ const PharmacyRequests = () => {
             </div>
             <div id="donation-qr-reader" className="overflow-hidden rounded-xl" />
             {scanLoading && <p className="text-sm text-indigo-400 mt-3">Validating donation and request...</p>}
-            {scanError && <p className="text-sm text-red-400 bg-red-500/10 border border-red-500/30 rounded-lg p-3 mt-3">{scanError}</p>}
-            <p className="text-xs text-muted mt-4">The server checks medicine identity, expiry date, batch quantity, approval status, and remaining donation quantity before dispensing.</p>
+            {scanError && (
+              <div className="mt-3 space-y-2">
+                <p className="text-sm text-red-400 bg-red-500/10 border border-red-500/30 rounded-lg p-3">{scanError}</p>
+                <button
+                  type="button"
+                  onClick={() => openScanner(scanRequest)}
+                  className="w-full py-2 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 transition-colors"
+                >
+                  Scan Again
+                </button>
+              </div>
+            )}
+            <p className="text-xs text-muted mt-4">The QR carries the donor's medicine details. The server checks medicine identity, expiry date, batch quantity, approval status, and remaining donation quantity before dispensing.</p>
           </div>
         </div>
       )}

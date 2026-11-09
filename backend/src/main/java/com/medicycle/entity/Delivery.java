@@ -14,36 +14,31 @@ import java.time.LocalDateTime;
  * Persistence foundation for the two supported delivery flows.
  *
  * Address fields are intentional snapshots: user and pharmacy profile addresses
- * may change after a delivery is created, while the logistics record must remain
+ * may change after a delivery is created, while the logistics record must
+ * remain
  * auditable and actionable.
  */
 @Entity
-@Table(
-        name = "deliveries",
-        indexes = {
-                @Index(name = "idx_delivery_status_created", columnList = "status, created_at"),
-                @Index(name = "idx_delivery_partner_status", columnList = "assigned_partner_id, status"),
-                @Index(name = "idx_delivery_donation", columnList = "donation_id"),
-                @Index(name = "idx_delivery_request", columnList = "medicine_request_id")
-        },
-        uniqueConstraints = {
-                @UniqueConstraint(name = "uk_delivery_active_source", columnNames = "active_source_key")
-        }
-)
-@Check(name = "ck_delivery_source_by_type",
-        constraints = "((" +
-                "delivery_type = 'DONOR_TO_PHARMACY' AND donation_id IS NOT NULL AND medicine_request_id IS NULL" +
-                ") OR (" +
-                "delivery_type = 'PHARMACY_TO_RECIPIENT' AND donation_id IS NULL AND medicine_request_id IS NOT NULL" +
-                "))")
-@Check(name = "ck_delivery_addresses_not_blank",
-        constraints = "TRIM(pickup_address) <> '' AND TRIM(destination_address) <> ''")
-@Check(name = "ck_delivery_completion_timestamp",
-        constraints = "((status = 'DELIVERED' AND delivered_at IS NOT NULL) OR " +
-                "(status <> 'DELIVERED' AND delivered_at IS NULL))")
-@Check(name = "ck_delivery_transit_timestamps",
-        constraints = "((status IN ('IN_TRANSIT', 'DELIVERED') AND picked_up_at IS NOT NULL) OR " +
-                "(status IN ('AVAILABLE', 'ASSIGNED', 'CANCELLED') AND picked_up_at IS NULL))")
+@Table(name = "deliveries", indexes = {
+        @Index(name = "idx_delivery_status_created", columnList = "status, created_at"),
+        @Index(name = "idx_delivery_partner_status", columnList = "assigned_partner_id, status"),
+        @Index(name = "idx_delivery_donation", columnList = "donation_id"),
+        @Index(name = "idx_delivery_request", columnList = "medicine_request_id")
+}, uniqueConstraints = {
+        @UniqueConstraint(name = "uk_delivery_active_source", columnNames = "active_source_key")
+})
+@Check(name = "ck_delivery_source_by_type", constraints = "((" +
+        "delivery_type = 'DONOR_TO_PHARMACY' AND donation_id IS NOT NULL AND medicine_request_id IS NULL" +
+        ") OR (" +
+        "delivery_type = 'PHARMACY_TO_RECIPIENT' AND donation_id IS NULL AND medicine_request_id IS NOT NULL" +
+        "))")
+@Check(name = "ck_delivery_addresses_not_blank", constraints = "TRIM(pickup_address) <> '' AND TRIM(destination_address) <> ''")
+@Check(name = "ck_delivery_completion_timestamp", constraints = "((status = 'DELIVERED' AND delivered_at IS NOT NULL) OR "
+        +
+        "(status <> 'DELIVERED' AND delivered_at IS NULL))")
+@Check(name = "ck_delivery_transit_timestamps", constraints = "((status IN ('IN_TRANSIT', 'DELIVERED') AND picked_up_at IS NOT NULL) OR "
+        +
+        "(status IN ('AVAILABLE', 'ASSIGNED', 'CANCELLED') AND picked_up_at IS NULL))")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -74,6 +69,13 @@ public class Delivery {
     @ManyToOne(fetch = FetchType.LAZY, optional = true)
     @JoinColumn(name = "medicine_request_id")
     private MedicineRequest medicineRequest;
+
+    /**
+     * Destination pharmacy that must physically verify and receive the donation.
+     */
+    @ManyToOne(fetch = FetchType.LAZY, optional = true)
+    @JoinColumn(name = "pharmacy_id")
+    private User pharmacy;
 
     @Column(name = "pickup_address", nullable = false, length = 500)
     private String pickupAddress;
@@ -116,6 +118,22 @@ public class Delivery {
 
     @Column(name = "proof_of_delivery_reference", length = 500)
     private String proofOfDeliveryReference;
+
+    private LocalDateTime receiptConfirmedAt;
+    private Integer receivedQuantity;
+
+    @Column(name = "inventory_qr_token", length = 64)
+    private String inventoryQrToken;
+
+    @Column(name = "inventory_qr_file_name", length = 255)
+    private String inventoryQrFileName;
+
+    @Column(name = "receipt_rejected", columnDefinition = "boolean default false")
+    @Builder.Default
+    private Boolean receiptRejected = false;
+
+    @Column(name = "receipt_remarks", length = 1000)
+    private String receiptRemarks;
 
     @Column(name = "active_source_key", length = 32)
     private String activeSourceKey;
@@ -165,7 +183,8 @@ public class Delivery {
         if (donorToPharmacy != hasDonation || donorToPharmacy == hasRequest) {
             throw new IllegalStateException("Delivery source does not match delivery type");
         }
-        if (donorToPharmacy && donation.getStatus() != DonationStatus.APPROVED) {
+        if (donorToPharmacy && donation.getStatus() != DonationStatus.APPROVED
+                && !Boolean.TRUE.equals(receiptRejected)) {
             throw new IllegalStateException("Donor-to-pharmacy deliveries require an approved donation");
         }
         if (!donorToPharmacy && medicineRequest.getStatus() != RequestStatus.APPROVED) {

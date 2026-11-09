@@ -238,4 +238,28 @@ class MedicineRequestServiceTest {
         assertEquals(1, result.size());
         assertEquals(1L, result.get(0).getRecipientId());
     }
+
+    @Test
+    void approveForQr_shouldCreateDeliveryJobForThePartner() {
+        when(requestRepository.findById(1L)).thenReturn(Optional.of(testRequest));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(approver));
+        when(requestRepository.save(any(MedicineRequest.class))).thenReturn(testRequest);
+
+        medicineRequestService.approveForQr(1L, 2L);
+
+        assertEquals(RequestStatus.APPROVED, testRequest.getStatus());
+        verify(deliveryCreationService).createPharmacyToRecipientDelivery(testRequest, 2L);
+    }
+
+    @Test
+    void approveForQr_shouldSkipDeliveryJobForCounterHandoff() {
+        when(requestRepository.findById(1L)).thenReturn(Optional.of(testRequest));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(approver));
+        when(requestRepository.save(any(MedicineRequest.class))).thenReturn(testRequest);
+
+        medicineRequestService.approveForQr(1L, 2L, false);
+
+        assertEquals(RequestStatus.APPROVED, testRequest.getStatus());
+        verify(deliveryCreationService, never()).createPharmacyToRecipientDelivery(any(), anyLong());
+    }
 }

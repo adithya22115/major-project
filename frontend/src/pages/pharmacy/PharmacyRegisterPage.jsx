@@ -8,7 +8,7 @@ import Navbar from '../../components/common/Navbar';
 import { useEmailCheck } from '../../hooks/useEmailCheck';
 import {
   Building2, Upload, CheckCircle, FileCheck, ExternalLink,
-  Trash2, AlertTriangle, ArrowRight, ShieldCheck, Mail, Lock, User, Phone, MapPin,
+  Trash2, AlertTriangle, ArrowRight, ShieldCheck, User,
   Loader2, AlertCircle
 } from 'lucide-react';
 
@@ -114,7 +114,7 @@ const PharmacyRegisterPage = () => {
     const hasUpper = /[A-Z]/.test(formData.password);
     const hasLower = /[a-z]/.test(formData.password);
     const hasDigit = /[0-9]/.test(formData.password);
-    const hasSpecial = /[!@#$%^&*()_\-+=\[\]{}|;:'",.<>/?]/.test(formData.password);
+    const hasSpecial = /[!@#$%^&*()_\-+=[\]{}|;:'",.<>/?]/.test(formData.password);
     if (!hasUpper || !hasLower || !hasDigit || !hasSpecial) {
       setError('Password must contain uppercase, lowercase, a number, and a special character (e.g. Pharmacy@123)');
       return;

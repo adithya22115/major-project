@@ -8,7 +8,7 @@ import StatusBadge from '../../components/common/StatusBadge';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import { toast } from 'react-hot-toast';
-import { Clock, Package, ClipboardList, CheckCircle, ShieldCheck } from 'lucide-react';
+import { Clock, Package, ClipboardList, ShieldCheck } from 'lucide-react';
 
 const PharmacyDashboard = () => {
   const { user } = useAuth();
@@ -37,7 +37,7 @@ const PharmacyDashboard = () => {
           requests: active.length,
           verified: donationsData.filter(d => d.status === 'APPROVED').length
         });
-      } catch (err) {
+      } catch (_err) {
         toast.error('Failed to load dashboard data');
       } finally {
         setLoading(false);

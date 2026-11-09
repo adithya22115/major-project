@@ -10,6 +10,7 @@ import java.time.LocalDate;
 public class DonationQrResponse {
     Long donationId;
     String qrCodeToken;
+    String qrPayload;
     String qrCodeFileName;
     String medicineName;
     String batchNumber;

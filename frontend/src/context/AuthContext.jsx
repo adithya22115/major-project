@@ -62,7 +62,7 @@ export const AuthProvider = ({ children }) => {
             clearAuth();
           }
         }
-      } catch (error) {
+      } catch (_error) {
         clearAuth();
       }
     }

@@ -13,9 +13,18 @@ public class DeliveryAvailabilityResponse {
     Long id;
     DeliveryType deliveryType;
     DeliveryStatus status;
+    String medicineName;
+    Integer quantity;
+    String pickupAddress;
     String pickupCity;
     String pickupState;
+    String pickupContactName;
+    String pickupContactPhone;
+    String destinationAddress;
     String destinationCity;
     String destinationState;
+    String destinationContactName;
+    String destinationContactPhone;
+    String routeInstruction;
     LocalDateTime createdAt;
 }

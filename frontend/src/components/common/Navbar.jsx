@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Pill, Menu, X, Heart, Package, Building2, ChevronDown, LogIn, Stethoscope } from 'lucide-react';
+import { Pill, Menu, X, Heart, Package, ChevronDown, LogIn, Truck } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
 
 const Navbar = ({ onOpenGuest }) => {
@@ -48,9 +48,11 @@ const Navbar = ({ onOpenGuest }) => {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  const isAuthPage = ['/login', '/staff-login', '/register', '/pharmacy-register', '/doctor-register', '/forgot-password', '/reset-password'].some(
-    path => location.pathname.startsWith(path)
-  );
+  const isAuthPage = [
+    '/login', '/staff-login', '/register', '/pharmacy-register',
+    '/doctor-register', '/delivery/register', '/delivery-register',
+    '/delivery/pending', '/forgot-password', '/reset-password'
+  ].some(path => location.pathname.startsWith(path));
 
   return (
     <nav className="sticky top-0 z-50 w-full bg-surface border-b border-theme shadow-sm transition-colors duration-200">
@@ -95,12 +97,12 @@ const Navbar = ({ onOpenGuest }) => {
             )}
           </div>
 
-          {/* Desktop Right Buttons */}
+          {/* Desktop Right Buttons: Theme Toggle, More dropdown, Find Medicines, Donate */}
           <div className="hidden md:flex items-center space-x-3">
             <ThemeToggle />
             {onOpenGuest && (
               <>
-                {/* "More" dropdown for secondary actions */}
+                {/* "More" dropdown for staff login and delivery agent login */}
                 <div className="relative" ref={moreRef}>
                   <button
                     onClick={() => setMoreOpen(!moreOpen)}
@@ -109,30 +111,22 @@ const Navbar = ({ onOpenGuest }) => {
                     More <ChevronDown className={`h-3.5 w-3.5 transition-transform ${moreOpen ? 'rotate-180' : ''}`} />
                   </button>
                   {moreOpen && (
-                    <div className="absolute right-0 mt-2 w-48 bg-surface border border-theme rounded-xl shadow-lg py-1 z-50">
+                    <div className="absolute right-0 mt-2 w-56 bg-surface border border-theme rounded-xl shadow-xl py-1.5 z-50">
                       <Link
-                        to="/login"
+                        to="/staff-login"
                         onClick={() => setMoreOpen(false)}
-                        className="flex items-center gap-2 px-4 py-2.5 text-sm text-muted hover:text-blue-500 hover:bg-surface2 transition-colors"
+                        className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-300 hover:text-white hover:bg-surface2 transition-colors font-medium"
                       >
-                        <LogIn className="h-4 w-4" />
+                        <LogIn className="h-4 w-4 text-slate-400" />
                         Staff Login
                       </Link>
                       <Link
-                        to="/pharmacy-register"
+                        to="/delivery/login"
                         onClick={() => setMoreOpen(false)}
-                        className="flex items-center gap-2 px-4 py-2.5 text-sm text-emerald-500 hover:text-emerald-400 hover:bg-surface2 transition-colors"
+                        className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-cyan-400 hover:text-cyan-300 hover:bg-surface2 transition-colors font-medium"
                       >
-                        <Building2 className="h-4 w-4" />
-                        Pharmacy Registration
-                      </Link>
-                      <Link
-                        to="/doctor-register"
-                        onClick={() => setMoreOpen(false)}
-                        className="flex items-center gap-2 px-4 py-2.5 text-sm text-indigo-400 hover:text-indigo-300 hover:bg-surface2 transition-colors"
-                      >
-                        <Stethoscope className="h-4 w-4" />
-                        Doctor Registration
+                        <Truck className="h-4 w-4 text-cyan-400" />
+                        Delivery Agent Login
                       </Link>
                     </div>
                   )}
@@ -155,9 +149,15 @@ const Navbar = ({ onOpenGuest }) => {
               </>
             )}
             {!onOpenGuest && (
-              <Link to="/login" className="bg-blue-600 hover:bg-blue-500 text-white font-medium px-5 py-2.5 rounded-lg transition-colors shadow-sm shadow-blue-600/30">
-                Admin / Pharmacist Login
-              </Link>
+              <div className="flex items-center gap-2">
+                <Link to="/login?tab=delivery" className="text-sm font-medium text-cyan-400 hover:text-cyan-300 px-3 py-2 rounded-lg hover:bg-surface2 transition-colors flex items-center gap-1.5">
+                  <Truck className="h-4 w-4" />
+                  Delivery
+                </Link>
+                <Link to="/login" className="bg-blue-600 hover:bg-blue-500 text-white font-medium px-5 py-2.5 rounded-lg transition-colors shadow-sm shadow-blue-600/30">
+                  Staff Login
+                </Link>
+              </div>
             )}
           </div>
 
@@ -212,20 +212,22 @@ const Navbar = ({ onOpenGuest }) => {
                 <Package className="h-4 w-4" /> Find Medicines
               </button>
               <hr className="border-theme" />
-              <Link to="/login" className="text-muted font-medium py-2 flex items-center gap-2">
+              <Link to="/staff-login" onClick={() => setMobileOpen(false)} className="text-muted font-medium py-2 flex items-center gap-2">
                 <LogIn className="h-4 w-4" /> Staff Login
               </Link>
-              <Link to="/pharmacy-register" onClick={() => setMobileOpen(false)} className="text-emerald-500 font-medium py-2 flex items-center gap-2">
-                <Building2 className="h-4 w-4" /> Pharmacy Registration
-              </Link>
-              <Link to="/doctor-register" onClick={() => setMobileOpen(false)} className="text-indigo-400 font-medium py-2 flex items-center gap-2">
-                <Stethoscope className="h-4 w-4" /> Doctor Registration
+              <Link to="/delivery/login" onClick={() => setMobileOpen(false)} className="text-cyan-400 font-medium py-2 flex items-center gap-2">
+                <Truck className="h-4 w-4" /> Delivery Agent Login
               </Link>
             </>
           ) : (
-            <Link to="/login" className="bg-blue-600 text-white text-center rounded-lg py-2.5 font-medium hover:bg-blue-500">
-              Admin / Pharmacist Login
-            </Link>
+            <div className="flex flex-col gap-2">
+              <Link to="/staff-login" onClick={() => setMobileOpen(false)} className="bg-blue-600 text-white text-center rounded-lg py-2.5 font-medium hover:bg-blue-500 flex items-center justify-center gap-2">
+                <LogIn className="h-4 w-4" /> Staff Login
+              </Link>
+              <Link to="/delivery/login" onClick={() => setMobileOpen(false)} className="text-cyan-400 border border-cyan-500/40 text-center rounded-lg py-2.5 font-medium hover:bg-surface2 flex items-center justify-center gap-2">
+                <Truck className="h-4 w-4" /> Delivery Agent Login
+              </Link>
+            </div>
           )}
         </div>
       )}

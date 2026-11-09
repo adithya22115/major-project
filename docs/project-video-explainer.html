@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MediCycle Complete Project Explainer & Character Journey (4-Min Video Simulator)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes scan {
+      0% { top: 5%; }
+      50% { top: 90%; }
+      100% { top: 5%; }
+    }
+    .scanner-beam {
+      animation: scan 2.2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center justify-center p-4">
+
+  <!-- Header -->
+  <header class="w-full max-w-4xl flex flex-col sm:flex-row items-center justify-between gap-4 mb-4">
+    <div>
+      <div class="flex items-center gap-2">
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+          PROJECT DEMO
+        </span>
+        <span class="text-xs text-slate-400 font-mono">16:9 Full Presentation Simulation</span>
+      </div>
+      <h1 class="text-2xl font-black text-white tracking-tight mt-1">MediCycle: Full End-to-End Walkthrough</h1>
+    </div>
+    <div class="flex items-center gap-3">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5 text-right font-mono text-sm">
+        <span id="global-timer" class="text-emerald-400 font-bold">00:00</span>
+        <span class="text-slate-500">/ 04:00</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 16:9 Video Canvas Player -->
+  <main class="w-full max-w-4xl aspect-video bg-slate-900 rounded-2xl border-2 border-slate-800 shadow-2xl relative overflow-hidden flex flex-col justify-between">
+    
+    <!-- Video Watermark / Role Banner -->
+    <div class="absolute top-4 left-4 right-4 z-20 flex justify-between items-center pointer-events-none">
+      <div class="flex items-center gap-2 bg-black/60 backdrop-blur-md border border-white/10 px-3 py-1 rounded-lg">
+        <span id="chapter-badge" class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+        <span id="chapter-title" class="text-xs font-semibold uppercase tracking-wider text-slate-200">
+          1. The Medicine Wastage Crisis
+        </span>
+      </div>
+      <div id="character-pill" class="flex items-center gap-2 bg-black/60 backdrop-blur-md border border-white/10 px-3 py-1 rounded-lg text-xs font-semibold text-emerald-300">
+        <!-- Injected character -->
+      </div>
+    </div>
+
+    <!-- MAIN DYNAMIC STAGE AREA -->
+    <div id="video-stage" class="w-full h-full flex flex-col items-center justify-center p-8 text-center relative select-none transition-all duration-700">
+      <!-- Animated character journey content injected by JS -->
+    </div>
+
+    <!-- Bottom Teleprompter & Live Dialogue Subtitles -->
+    <div class="w-full bg-gradient-to-t from-black via-black/80 to-transparent p-6 z-20 flex flex-col gap-3">
+      <div class="bg-slate-900/90 border border-slate-700/80 rounded-xl p-3 flex items-start gap-3 backdrop-blur-md shadow-lg">
+        <div id="speaker-avatar" class="w-10 h-10 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-xl shrink-0">
+          🎙️
+        </div>
+        <div class="text-left flex-1">
+          <div class="flex items-center justify-between">
+            <span id="speaker-name" class="text-xs font-bold uppercase tracking-wider text-emerald-400">
+              Narrator
+            </span>
+            <span id="scene-progress-txt" class="text-[10px] text-slate-400 font-mono">Part 1 of 6</span>
+          </div>
+          <p id="dialogue-line" class="text-sm text-slate-200 font-medium leading-relaxed mt-0.5">
+            Press Play to begin the complete MediCycle character journey walkthrough.
+          </p>
+        </div>
+      </div>
+
+      <!-- Video Progress & Controls -->
+      <div class="flex flex-col gap-2">
+        <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden cursor-pointer" onclick="seekClick(event)">
+          <div id="main-progress-bar" class="h-full bg-emerald-500 w-0 transition-all duration-150"></div>
+        </div>
+
+        <div class="flex items-center justify-between text-xs text-slate-400 pt-1">
+          <div class="flex items-center gap-2">
+            <button id="play-btn" onclick="togglePlay()" class="px-4 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-lg transition active:scale-95 flex items-center gap-1.5">
+              <span id="play-btn-text">▶ Play Walkthrough</span>
+            </button>
+            <button onclick="restartVideo()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium rounded-lg transition">
+              ↺ Restart
+            </button>
+            <button onclick="skipScene()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium rounded-lg transition">
+              ⏭ Next Chapter
+            </button>
+          </div>
+
+          <div class="hidden sm:flex items-center gap-4">
+            <label class="flex items-center gap-1.5 cursor-pointer">
+              <input type="checkbox" id="tts-toggle" checked class="accent-emerald-500 rounded">
+              <span>Enable AI Voice Narration</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Character Cast Legend -->
+  <section class="w-full max-w-4xl mt-6 grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+    <div class="bg-slate-900 border border-slate-800 p-2.5 rounded-xl flex items-center gap-2">
+      <span class="text-2xl">📦</span>
+      <div>
+        <p class="font-bold text-white">Ravi</p>
+        <p class="text-slate-400 text-[11px]">The Donor</p>
+      </div>
+    </div>
+    <div class="bg-slate-900 border border-slate-800 p-2.5 rounded-xl flex items-center gap-2">
+      <span class="text-2xl">👨‍⚕️</span>
+      <div>
+        <p class="font-bold text-white">Vikram</p>
+        <p class="text-slate-400 text-[11px]">Licensed Pharmacist</p>
+      </div>
+    </div>
+    <div class="bg-slate-900 border border-slate-800 p-2.5 rounded-xl flex items-center gap-2">
+      <span class="text-2xl">🙋‍♀️</span>
+      <div>
+        <p class="font-bold text-white">Priya</p>
+        <p class="text-slate-400 text-[11px]">The Recipient</p>
+      </div>
+    </div>
+    <div class="bg-slate-900 border border-slate-800 p-2.5 rounded-xl flex items-center gap-2">
+      <span class="text-2xl">🩺</span>
+      <div>
+        <p class="font-bold text-white">Dr. Sarah</p>
+        <p class="text-slate-400 text-[11px]">Tele-Doctor</p>
+      </div>
+    </div>
+    <div class="bg-slate-900 border border-slate-800 p-2.5 rounded-xl flex items-center gap-2">
+      <span class="text-2xl">🛡️</span>
+      <div>
+        <p class="font-bold text-white">Rajesh</p>
+        <p class="text-slate-400 text-[11px]">System Admin</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Script & Engine Logic -->
+  <script>
+    const storyChapters = [
+      {
+        id: "crisis",
+        chapter: "1. The Healthcare Paradox",
+        character: "The Global Dilemma",
+        avatar: "🌍",
+        duration: 35,
+        visualBg: "from-rose-950/60 via-slate-900 to-slate-950",
+        render: () => `
+          <div class="max-w-xl animate-fade-in">
+            <div class="inline-block px-3 py-1 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-semibold mb-3">
+              THE REAL WORLD PROBLEM
+            </div>
+            <h2 class="text-3xl font-black text-white tracking-tight leading-tight">
+              Billions in Unused Medicines Are Wasted Each Year.
+            </h2>
+            <p class="text-slate-300 text-sm mt-3 leading-relaxed">
+              While safe, unexpired medicines are thrown away in homes across the world, millions of vulnerable families cannot afford essential life-saving prescriptions.
+            </p>
+            <div class="mt-6 flex justify-center gap-6">
+              <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700">
+                <span class="text-rose-400 font-bold block text-lg">10M+ Tons</span>
+                <span class="text-slate-400 text-xs">Medical Waste</span>
+              </div>
+              <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700">
+                <span class="text-amber-400 font-bold block text-lg">40% Patients</span>
+                <span class="text-slate-400 text-xs">Skip Doses Due to Cost</span>
+              </div>
+            </div>
+          </div>
+        `,
+        lines: [
+          { speaker: "Narrator", text: "Every year, billions of dollars of safe, unexpired medicines end up incinerated in landfills, while millions of patients struggle to afford basic care." },
+          { speaker: "Narrator", text: "MediCycle solves this circular healthcare challenge by establishing a verified, safe bridge between medicine donors, pharmacists, and recipients." }
+        ]
+      },
+      {
+        id: "donor",
+        chapter: "2. Donor Journey & AI Vision",
+        character: "Ravi (The Donor)",
+        avatar: "📦",
+        duration: 45,
+        visualBg: "from-blue-950/60 via-slate-900 to-slate-950",
+        render: () => `
+          <div class="flex flex-col sm:flex-row items-center gap-6 max-w-2xl text-left">
+            <div class="w-48 bg-slate-950 border border-slate-700 rounded-2xl p-4 shadow-xl relative overflow-hidden shrink-0">
+              <div class="text-[10px] text-slate-400 font-mono mb-2 flex justify-between">
+                <span>DONOR CAM</span>
+                <span class="text-emerald-400">AI ACTIVE</span>
+              </div>
+              <div class="aspect-square bg-slate-900 rounded-lg border border-dashed border-emerald-500/50 flex flex-col items-center justify-center p-2 text-center relative">
+                <span class="text-3xl mb-1">💊</span>
+                <span class="text-[11px] font-bold text-white">Amoxicillin 500mg</span>
+                <span class="text-[9px] text-emerald-400">Batch: #AX-2025</span>
+                <!-- Scanner Beam -->
+                <div class="absolute left-0 right-0 h-0.5 bg-emerald-400 scanner-beam shadow-[0_0_8px_#34d399]"></div>
+              </div>
+              <div class="mt-2 text-[9px] space-y-1 text-slate-300">
+                <div class="flex justify-between"><span>Expiry:</span><span class="text-emerald-400">Valid (2027)</span></div>
+                <div class="flex justify-between"><span>Seal:</span><span class="text-emerald-400">Intact</span></div>
+              </div>
+            </div>
+            <div>
+              <div class="inline-block px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-400 text-xs font-semibold mb-2">
+                STEP 1: SMART DONATION
+              </div>
+              <h3 class="text-2xl font-black text-white">Ravi Snaps & Uploads Surplus Medicine</h3>
+              <p class="text-slate-300 text-sm mt-2 leading-relaxed">
+                Ravi has unopened medicine packs at home. Through MediCycle, he snaps a photo. Our integrated Vision AI inspects package integrity and extracts expiration dates in seconds.
+              </p>
+              <div class="mt-3 text-xs text-amber-300 bg-amber-950/40 border border-amber-500/30 p-2 rounded-lg">
+                ⚠️ Safety Rule: AI extraction is assistive only. No medicine enters stock without human pharmacist verification.
+              </div>
+            </div>
+          </div>
+        `,
+        lines: [
+          { speaker: "Ravi", text: "I finished my treatment with unopened packs left over. Instead of throwing them away, I upload photos directly to MediCycle." },
+          { speaker: "Narrator", text: "The system runs an initial image check to detect expiry dates and packaging seals, preventing expired stock at the very first step." }
+        ]
+      },
+      {
+        id: "pharmacist",
+        chapter: "3. Clinical Verification & Inventory",
+        character: "Vikram (Pharmacist)",
+        avatar: "👨‍⚕️",
+        duration: 45,
+        visualBg: "from-emerald-950/60 via-slate-900 to-slate-950",
+        render: () => `
+          <div class="max-w-2xl text-left bg-slate-950/80 border border-slate-800 p-6 rounded-2xl shadow-xl">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+              <div>
+                <span class="text-xs text-emerald-400 font-bold tracking-wider">PHARMACIST CLINICAL PORTAL</span>
+                <h3 class="text-xl font-black text-white mt-0.5">Physical Audit & Stock Approval</h3>
+              </div>
+              <span class="px-2.5 py-1 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded text-xs font-mono font-bold">
+                ROLE_PHARMACIST
+              </span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="bg-slate-900 p-3 rounded-xl border border-slate-800 space-y-2">
+                <p class="text-xs font-bold text-slate-300">Donation Verification Checklist</p>
+                <div class="text-xs space-y-1.5 text-slate-300">
+                  <div class="flex items-center gap-2">✅ <span>Batch & Strip Verification</span></div>
+                  <div class="flex items-center gap-2">✅ <span>Cold-Chain Integrity Check</span></div>
+                  <div class="flex items-center gap-2">✅ <span>Tamper Seal Confirmed</span></div>
+                </div>
+              </div>
+              <div class="bg-slate-900 p-3 rounded-xl border border-slate-800 flex flex-col justify-between">
+                <div>
+                  <p class="text-xs font-bold text-emerald-400">Inventory Assigned</p>
+                  <p class="text-[11px] text-slate-400 mt-1">Cryptographic token generated for single-use distribution tracking.</p>
+                </div>
+                <div class="mt-2 text-right">
+                  <span class="text-xs bg-emerald-500 text-slate-950 font-bold px-3 py-1 rounded-lg">STATUS: APPROVED</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        `,
+        lines: [
+          { speaker: "Vikram", text: "As a registered pharmacist, I inspect the donation, verify batch authenticity, and approve it into the safe community inventory." },
+          { speaker: "Narrator", text: "MediCycle enforces strict Spring Security role-based access control. Unverified medicines can never be accessed or viewed by recipients." }
+        ]
+      },
+      {
+        id: "recipient",
+        chapter: "4. Recipient Need & AI Health Assistant",
+        character: "Priya (The Recipient)",
+        avatar: "🙋‍♀️",
+        duration: 40,
+        visualBg: "from-teal-950/60 via-slate-900 to-slate-950",
+        render: () => `
+          <div class="max-w-2xl text-left bg-slate-950/80 border border-slate-800 p-6 rounded-2xl shadow-xl flex flex-col sm:flex-row gap-6 items-center">
+            <div class="flex-1">
+              <span class="text-xs text-teal-400 font-bold tracking-wider">SMART DISCOVERY & CARE</span>
+              <h3 class="text-2xl font-black text-white mt-1">AI Assistant & Proximity Search</h3>
+              <p class="text-slate-300 text-sm mt-2 leading-relaxed">
+                Priya uses the Gemini-powered AI Health Assistant to evaluate non-emergency symptoms and receives guidance to book an appointment with Dr. Sarah.
+              </p>
+              <div class="mt-4 flex gap-2">
+                <span class="text-xs bg-teal-500/20 text-teal-300 border border-teal-500/30 px-2.5 py-1 rounded">
+                  📍 Distance: 1.2 km away
+                </span>
+                <span class="text-xs bg-teal-500/20 text-teal-300 border border-teal-500/30 px-2.5 py-1 rounded">
+                  98% Match Score
+                </span>
+              </div>
+            </div>
+            <div class="w-48 bg-slate-900 border border-slate-700 p-3 rounded-xl shrink-0 font-mono text-[11px] space-y-2">
+              <div class="text-teal-400 font-bold flex items-center gap-1">
+                <span>🤖 Health Assistant</span>
+              </div>
+              <p class="text-slate-300 leading-tight">"Your symptoms suggest respiratory check. Dr. Sarah has an open slot."</p>
+              <div class="pt-1 border-t border-slate-800 text-[10px] text-slate-400">
+                Prescription Verified ✔
+              </div>
+            </div>
+          </div>
+        `,
+        lines: [
+          { speaker: "Priya", text: "I needed my prescribed inhaler urgently. With MediCycle, I can search nearby stock and verify inventory in real-time." },
+          { speaker: "Dr. Sarah", text: "As a verified consulting physician, I review Priya's documentation and confirm valid prescription requirements." }
+        ]
+      },
+      {
+        id: "qr",
+        chapter: "5. Cryptographic QR Dispensing",
+        character: "Secure Handoff Protocol",
+        avatar: "🛡️",
+        duration: 45,
+        visualBg: "from-cyan-950/60 via-slate-900 to-slate-950",
+        render: () => `
+          <div class="max-w-2xl bg-slate-950/90 border border-slate-800 p-6 rounded-2xl shadow-xl">
+            <div class="text-center mb-4">
+              <span class="text-xs font-bold text-cyan-400 tracking-wider">THE DISPENSING HANDSHAKE</span>
+              <h3 class="text-2xl font-black text-white mt-0.5">Automated Multi-Point Validation</h3>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
+              <div class="bg-slate-900 border border-emerald-500/30 p-2.5 rounded-xl">
+                <span class="text-emerald-400 text-lg block mb-1">🔑</span>
+                <span class="font-bold text-white block">Token Match</span>
+                <span class="text-[10px] text-slate-400">Genuine Token</span>
+              </div>
+              <div class="bg-slate-900 border border-emerald-500/30 p-2.5 rounded-xl">
+                <span class="text-emerald-400 text-lg block mb-1">💊</span>
+                <span class="font-bold text-white block">Identity Check</span>
+                <span class="text-[10px] text-slate-400">Exact Med Match</span>
+              </div>
+              <div class="bg-slate-900 border border-emerald-500/30 p-2.5 rounded-xl">
+                <span class="text-emerald-400 text-lg block mb-1">📅</span>
+                <span class="font-bold text-white block">Date Audit</span>
+                <span class="text-[10px] text-slate-400">Non-Expired</span>
+              </div>
+              <div class="bg-slate-900 border border-emerald-500/30 p-2.5 rounded-xl">
+                <span class="text-emerald-400 text-lg block mb-1">📦</span>
+                <span class="font-bold text-white block">Stock Deduct</span>
+                <span class="text-[10px] text-slate-400">Atomic Decrement</span>
+              </div>
+            </div>
+            <div class="mt-4 p-3 bg-emerald-950/30 border border-emerald-500/30 rounded-xl text-center text-xs text-emerald-300 font-semibold">
+              ✔ 100% Tamper-Proof: Medicine dispensed only when all 4 server validations pass atomically.
+            </div>
+          </div>
+        `,
+        lines: [
+          { speaker: "Narrator", text: "At the dispensary counter, Vikram scans Priya's dynamic QR code. The server performs an atomic four-point audit." },
+          { speaker: "Narrator", text: "Token authenticity, medicine identity, expiry date, and batch quantity are validated simultaneously before distribution is recorded." }
+        ]
+      },
+      {
+        id: "architecture",
+        chapter: "6. Architecture & Operations",
+        character: "Rajesh (Admin)",
+        avatar: "⚙️",
+        duration: 30,
+        visualBg: "from-indigo-950/60 via-slate-900 to-slate-950",
+        render: () => `
+          <div class="max-w-2xl text-center">
+            <span class="text-xs font-bold text-indigo-400 tracking-wider">ENTERPRISE ARCHITECTURE</span>
+            <h3 class="text-3xl font-black text-white mt-1">Built for Safety, Scalability & Speed</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 text-xs text-left">
+              <div class="bg-slate-900 border border-slate-800 p-3 rounded-xl">
+                <span class="text-emerald-400 font-bold block text-sm">React 19 + Vite</span>
+                <span class="text-slate-400 text-[11px]">Tailwind UI & QR reader</span>
+              </div>
+              <div class="bg-slate-900 border border-slate-800 p-3 rounded-xl">
+                <span class="text-indigo-400 font-bold block text-sm">Java 21 + Spring 3.5</span>
+                <span class="text-slate-400 text-[11px]">JWT Auth & REST API</span>
+              </div>
+              <div class="bg-slate-900 border border-slate-800 p-3 rounded-xl">
+                <span class="text-cyan-400 font-bold block text-sm">PostgreSQL 16</span>
+                <span class="text-slate-400 text-[11px]">ACID Transactions</span>
+              </div>
+              <div class="bg-slate-900 border border-slate-800 p-3 rounded-xl">
+                <span class="text-rose-400 font-bold block text-sm">Docker & Nginx</span>
+                <span class="text-slate-400 text-[11px]">Production Containerized</span>
+              </div>
+            </div>
+            <p class="text-slate-300 text-xs mt-4">
+              Nightly automated jobs clean up expired JWT tokens, rotate logs, and audit pharmacist credentials.
+            </p>
+          </div>
+        `,
+        lines: [
+          { speaker: "Rajesh", text: "As the system administrator, I monitor platform compliance, audit medical practitioner credentials, and inspect automated cleanup jobs." },
+          { speaker: "Narrator", text: "MediCycle: Turning surplus medicine into lifesaving care. Secure, compliant, and open." }
+        ]
+      }
+    ];
+
+    let currentChapterIdx = 0;
+    let isPlaying = false;
+    let timer = null;
+    let elapsedTime = 0;
+    const totalVideoDuration = storyChapters.reduce((acc, c) => acc + c.duration, 0);
+
+    function formatTime(secs) {
+      const m = Math.floor(secs / 60);
+      const s = Math.floor(secs % 60);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function renderCurrentState() {
+      const chap = storyChapters[currentChapterIdx];
+      const stage = document.getElementById('video-stage');
+
+      stage.className = `w-full h-full flex flex-col items-center justify-center p-8 text-center relative select-none bg-gradient-to-b ${chap.visualBg} transition-all duration-700`;
+      stage.innerHTML = chap.render();
+
+      document.getElementById('chapter-title').innerText = chap.chapter;
+      document.getElementById('character-pill').innerHTML = `<span>${chap.avatar}</span> <span>${chap.character}</span>`;
+      document.getElementById('speaker-avatar').innerText = chap.avatar;
+      document.getElementById('speaker-name').innerText = chap.lines[0].speaker;
+      document.getElementById('dialogue-line').innerText = chap.lines[0].text;
+      document.getElementById('scene-progress-txt').innerText = `Chapter ${currentChapterIdx + 1} of ${storyChapters.length}`;
+      
+      document.getElementById('global-timer').innerText = formatTime(elapsedTime);
+      const pct = (elapsedTime / totalVideoDuration) * 100;
+      document.getElementById('main-progress-bar').style.width = `${pct}%`;
+    }
+
+    function togglePlay() {
+      if (isPlaying) {
+        pauseVideo();
+      } else {
+        playVideo();
+      }
+    }
+
+    function playVideo() {
+      isPlaying = true;
+      document.getElementById('play-btn-text').innerText = "⏸ Pause";
+      speakNarration(storyChapters[currentChapterIdx].lines[0].text);
+
+      timer = setInterval(() => {
+        elapsedTime += 1;
+
+        // Calculate chapter from elapsed time
+        let acc = 0;
+        let newIdx = 0;
+        for (let i = 0; i < storyChapters.length; i++) {
+          acc += storyChapters[i].duration;
+          if (elapsedTime <= acc) {
+            newIdx = i;
+            break;
+          }
+        }
+
+        if (newIdx !== currentChapterIdx && newIdx < storyChapters.length) {
+          currentChapterIdx = newIdx;
+          renderCurrentState();
+          speakNarration(storyChapters[currentChapterIdx].lines[0].text);
+        } else {
+          document.getElementById('global-timer').innerText = formatTime(elapsedTime);
+          const pct = (elapsedTime / totalVideoDuration) * 100;
+          document.getElementById('main-progress-bar').style.width = `${pct}%`;
+        }
+
+        if (elapsedTime >= totalVideoDuration) {
+          pauseVideo();
+          elapsedTime = totalVideoDuration;
+          renderCurrentState();
+        }
+      }, 1000);
+    }
+
+    function pauseVideo() {
+      isPlaying = false;
+      clearInterval(timer);
+      document.getElementById('play-btn-text').innerText = "▶ Play Walkthrough";
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    }
+
+    function restartVideo() {
+      pauseVideo();
+      elapsedTime = 0;
+      currentChapterIdx = 0;
+      renderCurrentState();
+    }
+
+    function skipScene() {
+      let acc = 0;
+      for (let i = 0; i <= currentChapterIdx; i++) {
+        acc += storyChapters[i].duration;
+      }
+      elapsedTime = Math.min(acc, totalVideoDuration - 1);
+      let newIdx = Math.min(currentChapterIdx + 1, storyChapters.length - 1);
+      currentChapterIdx = newIdx;
+      renderCurrentState();
+      if (isPlaying) {
+        speakNarration(storyChapters[currentChapterIdx].lines[0].text);
+      }
+    }
+
+    function seekClick(e) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const clickPos = (e.clientX - rect.left) / rect.width;
+      elapsedTime = Math.floor(clickPos * totalVideoDuration);
+      
+      let acc = 0;
+      for (let i = 0; i < storyChapters.length; i++) {
+        acc += storyChapters[i].duration;
+        if (elapsedTime <= acc) {
+          currentChapterIdx = i;
+          break;
+        }
+      }
+      renderCurrentState();
+      if (isPlaying) {
+        speakNarration(storyChapters[currentChapterIdx].lines[0].text);
+      }
+    }
+
+    function speakNarration(text) {
+      const toggle = document.getElementById('tts-toggle');
+      if (toggle && toggle.checked && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.rate = 1.05;
+        utter.pitch = 1.0;
+        window.speechSynthesis.speak(utter);
+      }
+    }
+
+    // Init first frame
+    renderCurrentState();
+  </script>
+</body>
+</html>
+

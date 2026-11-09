@@ -2,6 +2,7 @@ package com.medicycle.service;
 
 import com.medicycle.dto.request.DeliveryLocationUpdateRequest;
 import com.medicycle.dto.request.DeliveryStatusUpdateRequest;
+import com.medicycle.dto.response.DeliveryAvailabilityResponse;
 import com.medicycle.dto.response.DeliveryResponse;
 import com.medicycle.entity.Delivery;
 import com.medicycle.entity.Role;
@@ -38,6 +39,8 @@ class DeliveryServiceTest {
     private NotificationService notificationService;
     @Mock
     private AuditService auditService;
+    @Mock
+    private InventoryService inventoryService;
 
     private DeliveryService deliveryService;
     private User partner;
@@ -45,7 +48,7 @@ class DeliveryServiceTest {
     @BeforeEach
     void setUp() {
         deliveryService = new DeliveryService(
-                deliveryRepository, deliveryLocationRepository, userRepository, notificationService, auditService);
+                deliveryRepository, deliveryLocationRepository, userRepository, notificationService, auditService, inventoryService);
         partner = User.builder()
                 .id(10L)
                 .role(Role.builder().roleName(RoleType.PHARMACY).build())
@@ -145,6 +148,70 @@ class DeliveryServiceTest {
 
         assertThrows(IllegalArgumentException.class,
                 () -> deliveryService.getAssignedDeliveries(10L, org.springframework.data.domain.PageRequest.of(0, 10)));
+    }
+
+    @Test
+    void availableJobsCarryAddressesContactsAndRouteGuidance() {
+        Delivery delivery = Delivery.builder()
+                .id(7L)
+                .deliveryType(DeliveryType.DONOR_TO_PHARMACY)
+                .status(DeliveryStatus.AVAILABLE)
+                .pickupAddress("5 Donor Lane")
+                .pickupCity("Mumbai")
+                .pickupContactName("Donor John")
+                .pickupContactPhone("9000000001")
+                .destinationAddress("12 Pharmacy Road")
+                .destinationCity("Pune")
+                .destinationContactName("City Pharmacy")
+                .destinationContactPhone("9000000002")
+                .createdAt(java.time.LocalDateTime.now())
+                .build();
+        when(deliveryRepository.findByStatusOrderByCreatedAtAscIdAsc(eq(DeliveryStatus.AVAILABLE), any()))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(delivery)));
+
+        DeliveryAvailabilityResponse job = deliveryService
+                .getAvailableDeliveries(org.springframework.data.domain.PageRequest.of(0, 10))
+                .getContent().get(0);
+
+        assertEquals("5 Donor Lane", job.getPickupAddress());
+        assertEquals("9000000001", job.getPickupContactPhone());
+        assertEquals("12 Pharmacy Road", job.getDestinationAddress());
+        assertEquals("9000000002", job.getDestinationContactPhone());
+        assertTrue(job.getRouteInstruction().contains("Reach the donor first"));
+        assertTrue(job.getRouteInstruction().contains("5 Donor Lane"));
+        assertTrue(job.getRouteInstruction().contains("12 Pharmacy Road"));
+    }
+
+    @Test
+    void notificationDescribesPickupFirstThenDropWithPhoneNumbers() {
+        Delivery delivery = Delivery.builder()
+                .id(1L)
+                .status(DeliveryStatus.AVAILABLE)
+                .deliveryType(DeliveryType.PHARMACY_TO_RECIPIENT)
+                .pickupAddress("12 Pharmacy Road")
+                .pickupCity("Pune")
+                .pickupContactName("City Pharmacy")
+                .pickupContactPhone("9000000002")
+                .destinationAddress("9 Recipient Street")
+                .destinationCity("Nashik")
+                .destinationContactName("Recipient Jane")
+                .destinationContactPhone("9000000003")
+                .build();
+        when(deliveryRepository.findById(1L)).thenReturn(Optional.of(delivery));
+        when(userRepository.findByRole_RoleName(RoleType.PHARMACY)).thenReturn(List.of(partner));
+
+        deliveryService.notifyEligiblePartners(1L);
+
+        verify(notificationService).createNotificationIfAbsentRecently(
+                eq(partner),
+                eq("Delivery available"),
+                argThat(message -> message.contains("Reach the pharmacy first")
+                        && message.contains("12 Pharmacy Road")
+                        && message.contains("9000000002")
+                        && message.contains("9 Recipient Street")
+                        && message.contains("9000000003")),
+                eq("DELIVERY_AVAILABLE"),
+                any());
     }
 
     @Test

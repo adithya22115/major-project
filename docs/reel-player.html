@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MediCycle 20s Reel Preview Player</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      50% { transform: scale(1.05); opacity: 1; }
+      100% { transform: scale(0.95); opacity: 0.8; }
+    }
+    .scanner-line {
+      animation: scan 2s linear infinite;
+    }
+    @keyframes scan {
+      0% { top: 10%; }
+      50% { top: 85%; }
+      100% { top: 10%; }
+    }
+    .reel-container {
+      aspect-ratio: 9/16;
+      max-height: 85vh;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-white min-h-screen flex flex-col items-center justify-center p-4">
+
+  <div class="mb-4 text-center">
+    <h1 class="text-2xl font-bold text-emerald-400">MediCycle — 20-Second Reel Visualizer</h1>
+    <p class="text-slate-400 text-sm">Interactive 9:16 Vertical Reel with Voiceover, Cues & Timed Typography</p>
+  </div>
+
+  <!-- Reel Phone Frame -->
+  <div class="relative reel-container w-full max-w-sm bg-slate-900 rounded-3xl border-4 border-slate-700 shadow-2xl overflow-hidden flex flex-col justify-between">
+    
+    <!-- Top Progress Bar -->
+    <div class="absolute top-3 left-3 right-3 flex gap-1 z-30">
+      <div class="h-1 flex-1 bg-slate-800 rounded-full overflow-hidden">
+        <div id="prog-0" class="h-full bg-white w-0 transition-all duration-100"></div>
+      </div>
+      <div class="h-1 flex-1 bg-slate-800 rounded-full overflow-hidden">
+        <div id="prog-1" class="h-full bg-white w-0 transition-all duration-100"></div>
+      </div>
+      <div class="h-1 flex-1 bg-slate-800 rounded-full overflow-hidden">
+        <div id="prog-2" class="h-full bg-white w-0 transition-all duration-100"></div>
+      </div>
+      <div class="h-1 flex-1 bg-slate-800 rounded-full overflow-hidden">
+        <div id="prog-3" class="h-full bg-white w-0 transition-all duration-100"></div>
+      </div>
+      <div class="h-1 flex-1 bg-slate-800 rounded-full overflow-hidden">
+        <div id="prog-4" class="h-full bg-white w-0 transition-all duration-100"></div>
+      </div>
+    </div>
+
+    <!-- Live Timer & Badge -->
+    <div class="absolute top-7 left-4 right-4 flex justify-between items-center z-30">
+      <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 backdrop-blur-md">
+        💊 MediCycle Project
+      </span>
+      <span id="timer-display" class="font-mono text-xs bg-black/50 px-2 py-0.5 rounded text-slate-300">
+        00.0s / 20.0s
+      </span>
+    </div>
+
+    <!-- SCENE CONTENT CONTAINER -->
+    <div id="scene-display" class="relative w-full h-full flex flex-col justify-center items-center p-6 text-center select-none transition-all duration-500">
+      <!-- Dynamic Scene injected here -->
+    </div>
+
+    <!-- Bottom Controls & Captions -->
+    <div class="absolute bottom-4 left-4 right-4 z-30 flex flex-col gap-3">
+      <!-- Live Voiceover Transcript Box -->
+      <div id="vo-box" class="bg-black/60 backdrop-blur-md border border-white/10 rounded-xl p-3 text-xs text-slate-200">
+        <span class="text-emerald-400 font-bold block mb-0.5">VOICEOVER:</span>
+        <span id="vo-text">Press Play to start the reel simulation.</span>
+      </div>
+
+      <!-- Play / Pause Buttons -->
+      <div class="flex items-center justify-center gap-3">
+        <button id="play-btn" onclick="togglePlay()" class="w-full py-2.5 bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-bold rounded-xl transition shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2">
+          <svg id="play-icon" class="w-4 h-4 fill-current" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          <span id="play-text">Play Reel</span>
+        </button>
+        <button onclick="resetReel()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 rounded-xl transition">
+          ↺
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const scenes = [
+      {
+        duration: 3.5,
+        title: "MILLIONS OF UNUSED MEDICINES",
+        highlight: "EXPIRE EVERY DAY.",
+        bg: "from-rose-950 via-slate-900 to-slate-950",
+        icon: "💊",
+        tagline: "Wasted in cabinets & landfills",
+        vo: "Did you know billions of dollars of safe medicines get thrown away..."
+      },
+      {
+        duration: 3.5,
+        title: "WHILE MILLIONS",
+        highlight: "CANNOT AFFORD BASIC CARE.",
+        bg: "from-amber-950 via-slate-900 to-slate-950",
+        icon: "📉",
+        tagline: "The prescription gap is growing",
+        vo: "...while someone right down the street cannot afford their basic prescription?"
+      },
+      {
+        duration: 4.5,
+        title: "MEET MEDICYCLE.",
+        highlight: "SNAP. VERIFY. REDISTRIBUTE.",
+        bg: "from-teal-950 via-slate-900 to-slate-950",
+        icon: "✨",
+        tagline: "AI Expiry & Packaging Inspection",
+        vo: "Meet MediCycle. Simply snap a photo to donate unused medicines. AI instantly analyzes batch and expiry."
+      },
+      {
+        duration: 4.5,
+        title: "100% PHARMACIST VERIFIED.",
+        highlight: "SECURE QR DISPENSING.",
+        bg: "from-emerald-950 via-slate-900 to-slate-950",
+        icon: "🛡️",
+        tagline: "Tamper-proof encrypted tokens",
+        vo: "Licensed pharmacists approve every single unit, and tamper-proof QR codes ensure safe handoff."
+      },
+      {
+        duration: 4.0,
+        title: "MEDICYCLE 💊",
+        highlight: "DONATE TODAY. SAVE LIVES.",
+        bg: "from-cyan-950 via-slate-900 to-slate-950",
+        icon: "❤️",
+        tagline: "Full-Stack Medicine Redistribution",
+        vo: "Don't let good medicine go to waste. Transform excess into hope with MediCycle."
+      }
+    ];
+
+    let currentScene = 0;
+    let isPlaying = false;
+    let timer = null;
+    let currentTime = 0;
+    const totalDuration = scenes.reduce((a, b) => a + b.duration, 0);
+
+    function updateView() {
+      const scene = scenes[currentScene];
+      const display = document.getElementById('scene-display');
+      
+      display.className = `relative w-full h-full flex flex-col justify-center items-center p-6 text-center select-none bg-gradient-to-b ${scene.bg} transition-all duration-500`;
+      
+      display.innerHTML = `
+        <div class="text-6xl mb-4 animate-bounce">${scene.icon}</div>
+        <h2 class="text-2xl font-black tracking-tight text-white uppercase leading-tight drop-shadow-md">
+          ${scene.title}
+        </h2>
+        <span class="text-xl font-black text-emerald-400 mt-1 uppercase tracking-tight drop-shadow">
+          ${scene.highlight}
+        </span>
+        <div class="mt-4 px-3 py-1 bg-white/10 rounded-full text-xs font-semibold text-slate-300 backdrop-blur-sm border border-white/10">
+          ${scene.tagline}
+        </div>
+      `;
+
+      document.getElementById('vo-text').innerText = scene.vo;
+      document.getElementById('timer-display').innerText = `${currentTime.toFixed(1)}s / ${totalDuration.toFixed(1)}s`;
+
+      // Update segment progress bars
+      let accumulated = 0;
+      scenes.forEach((s, idx) => {
+        const bar = document.getElementById(`prog-${idx}`);
+        if (currentTime >= accumulated + s.duration) {
+          bar.style.width = '100%';
+        } else if (currentTime > accumulated) {
+          const pct = ((currentTime - accumulated) / s.duration) * 100;
+          bar.style.width = `${pct}%`;
+        } else {
+          bar.style.width = '0%';
+        }
+        accumulated += s.duration;
+      });
+    }
+
+    function togglePlay() {
+      if (isPlaying) {
+        pauseReel();
+      } else {
+        playReel();
+      }
+    }
+
+    function playReel() {
+      isPlaying = true;
+      document.getElementById('play-text').innerText = "Pause";
+      
+      // Speech synthesis trigger if available
+      speakCurrentScene();
+
+      timer = setInterval(() => {
+        currentTime += 0.1;
+        
+        let accumulated = 0;
+        for (let i = 0; i < scenes.length; i++) {
+          accumulated += scenes[i].duration;
+          if (currentTime < accumulated) {
+            if (currentScene !== i) {
+              currentScene = i;
+              speakCurrentScene();
+            }
+            break;
+          }
+        }
+
+        if (currentTime >= totalDuration) {
+          pauseReel();
+          currentTime = totalDuration;
+          updateView();
+          return;
+        }
+
+        updateView();
+      }, 100);
+    }
+
+    function pauseReel() {
+      isPlaying = false;
+      clearInterval(timer);
+      document.getElementById('play-text').innerText = "Play Reel";
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    }
+
+    function resetReel() {
+      pauseReel();
+      currentTime = 0;
+      currentScene = 0;
+      updateView();
+    }
+
+    function speakCurrentScene() {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(scenes[currentScene].vo);
+        utter.rate = 1.15;
+        utter.pitch = 1.0;
+        window.speechSynthesis.speak(utter);
+      }
+    }
+
+    // Init
+    updateView();
+  </script>
+</body>
+</html>
+

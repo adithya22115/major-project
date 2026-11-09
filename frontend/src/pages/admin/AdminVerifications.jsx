@@ -1,15 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { Building2, Stethoscope, ShieldCheck } from 'lucide-react';
+import { Building2, Stethoscope, ShieldCheck, Truck } from 'lucide-react';
 import PharmacyVerificationsTab from './PharmacyVerificationsTab';
 import DoctorVerificationsTab from './DoctorVerificationsTab';
 import UserVerificationsTab from './UserVerificationsTab';
+import DeliveryVerificationsTab from './DeliveryVerificationsTab';
 import { getPendingPharmacyVerifications } from '../../services/pharmacyVerificationService';
 import { getPendingDoctorVerifications } from '../../services/doctorVerificationService';
 import { getUsers } from '../../services/adminService';
 
 const AdminVerifications = () => {
-  const [activeWorkflow, setActiveWorkflow] = useState('PHARMACY'); // 'PHARMACY' | 'DOCTOR' | 'USER'
-  const [counts, setCounts] = useState({ pharmacy: 0, user: 0, doctor: 0 });
+  const [activeWorkflow, setActiveWorkflow] = useState('PHARMACY'); // 'PHARMACY' | 'DOCTOR' | 'DELIVERY' | 'USER'
+  const [counts, setCounts] = useState({ pharmacy: 0, user: 0, doctor: 0, delivery: 0 });
 
   const loadCounts = async () => {
     try {
@@ -21,9 +22,14 @@ const AdminVerifications = () => {
 
       const usersList = allUsers || [];
 
-      // Regular users: unverified non-pharmacy, non-doctor
+      // Regular users: unverified non-pharmacy, non-doctor, non-delivery
       const regularCount = usersList.filter(
-        u => !u.isVerified && u.role !== 'PHARMACY' && u.role !== 'DOCTOR'
+        u => !u.isVerified && u.role !== 'PHARMACY' && u.role !== 'DOCTOR' && u.role !== 'DELIVERY_PARTNER'
+      ).length;
+
+      // Delivery partner count: unverified delivery partners
+      const deliveryCount = usersList.filter(
+        u => !u.isVerified && u.role === 'DELIVERY_PARTNER'
       ).length;
 
       // Pharmacy count: union of pending verifications and unverified pharmacy users
@@ -40,6 +46,7 @@ const AdminVerifications = () => {
         pharmacy: pharmacyCount,
         user: regularCount,
         doctor: doctorCount,
+        delivery: deliveryCount,
       });
     } catch {
       // Silently ignore count load failures
@@ -62,12 +69,12 @@ const AdminVerifications = () => {
             <h1 className="text-2xl font-bold text-primary">Partner & Professional Verification Center</h1>
           </div>
           <p className="text-muted text-sm mt-1">
-            Dedicated review sections for pharmacy drug licenses, doctor credentials, and general user accounts.
+            Dedicated review sections for pharmacy drug licenses, doctor credentials, delivery partners, and general user accounts.
           </p>
         </div>
 
-        {/* Workflow Switcher: Pharmacy vs Doctor vs User */}
-        <div className="inline-flex rounded-xl bg-surface2 p-1 border border-theme self-start shadow-sm">
+        {/* Workflow Switcher: Pharmacy vs Doctor vs Delivery vs User */}
+        <div className="inline-flex rounded-xl bg-surface2 p-1 border border-theme self-start shadow-sm flex-wrap gap-1">
           <button
             type="button"
             onClick={() => setActiveWorkflow('PHARMACY')}
@@ -110,6 +117,26 @@ const AdminVerifications = () => {
 
           <button
             type="button"
+            onClick={() => setActiveWorkflow('DELIVERY')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
+              activeWorkflow === 'DELIVERY'
+                ? 'bg-cyan-600 text-white shadow-sm'
+                : 'text-muted hover:text-primary hover:bg-surface'
+            }`}
+          >
+            <Truck className="w-4 h-4" />
+            Delivery Partners
+            {counts.delivery > 0 && (
+              <span className={`text-[11px] px-1.5 py-0.2 rounded-full font-bold ml-1 ${
+                activeWorkflow === 'DELIVERY' ? 'bg-white/20 text-white' : 'bg-cyan-500/20 text-cyan-400'
+              }`}>
+                {counts.delivery}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveWorkflow('USER')}
             className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
               activeWorkflow === 'USER' ? 'bg-blue-600 text-white shadow-sm' : 'text-muted hover:text-primary hover:bg-surface'
@@ -133,6 +160,8 @@ const AdminVerifications = () => {
         <PharmacyVerificationsTab />
       ) : activeWorkflow === 'DOCTOR' ? (
         <DoctorVerificationsTab />
+      ) : activeWorkflow === 'DELIVERY' ? (
+        <DeliveryVerificationsTab />
       ) : (
         <UserVerificationsTab onSwitchWorkflow={setActiveWorkflow} />
       )}

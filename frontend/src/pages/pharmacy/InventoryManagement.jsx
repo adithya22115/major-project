@@ -17,7 +17,7 @@ const InventoryManagement = () => {
       try {
         const data = await getInventory();
         setInventory(data);
-      } catch (err) {
+      } catch (_err) {
         toast.error('Failed to load inventory');
       } finally {
         setLoading(false);

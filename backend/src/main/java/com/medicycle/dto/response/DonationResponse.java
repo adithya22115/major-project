@@ -18,6 +18,8 @@ public class DonationResponse {
     private Long id;
     private Long donorId;
     private String donorName;
+    private String donorPhone;
+    private String donorAddress;
     private Long medicineId;
     private String medicineName;
     private String medicineCategory;

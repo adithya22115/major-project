@@ -32,25 +32,24 @@ public class DeliveryCreationService {
                     }
                     User pharmacy = getApprovedPharmacy(pharmacyId);
                     User donor = donation.getDonor();
-                    requireAddress(donor, "donor");
-                    requireAddress(pharmacy, "pharmacy");
 
                     Delivery delivery = Delivery.builder()
                             .deliveryType(DeliveryType.DONOR_TO_PHARMACY)
                             .donation(donation)
-                            .pickupAddress(donor.getAddress())
+                            .pharmacy(pharmacy)
+                            .pickupAddress(resolveAddress(donor, "donor"))
                             .pickupCity(donor.getCity())
                             .pickupState(donor.getState())
                             .pickupPincode(donor.getPincode())
                             .pickupContactName(donor.getName())
                             .pickupContactPhone(donor.getPhone())
-                            .destinationAddress(pharmacy.getAddress())
+                            .destinationAddress(resolveAddress(pharmacy, "pharmacy"))
                             .destinationCity(pharmacy.getCity())
                             .destinationState(pharmacy.getState())
                             .destinationPincode(pharmacy.getPincode())
                             .destinationContactName(pharmacy.getName())
                             .destinationContactPhone(pharmacy.getPhone())
-                            .deliveryNotes("Collect approved medicine donation and deliver to the verifying pharmacy.")
+                            .deliveryNotes("Go to the donor first to collect the approved medicine donation, then deliver it to the verifying pharmacy.")
                             .build();
                     Delivery saved = deliveryRepository.save(delivery);
                     deliveryService.notifyEligiblePartners(saved.getId());
@@ -67,25 +66,24 @@ public class DeliveryCreationService {
                     }
                     User pharmacy = getApprovedPharmacy(pharmacyId);
                     User recipient = request.getRecipient();
-                    requireAddress(pharmacy, "pharmacy");
-                    requireAddress(recipient, "recipient");
 
                     Delivery delivery = Delivery.builder()
                             .deliveryType(DeliveryType.PHARMACY_TO_RECIPIENT)
                             .medicineRequest(request)
-                            .pickupAddress(pharmacy.getAddress())
+                            .pharmacy(pharmacy)
+                            .pickupAddress(resolveAddress(pharmacy, "pharmacy"))
                             .pickupCity(pharmacy.getCity())
                             .pickupState(pharmacy.getState())
                             .pickupPincode(pharmacy.getPincode())
                             .pickupContactName(pharmacy.getName())
                             .pickupContactPhone(pharmacy.getPhone())
-                            .destinationAddress(recipient.getAddress())
+                            .destinationAddress(resolveAddress(recipient, "recipient"))
                             .destinationCity(recipient.getCity())
                             .destinationState(recipient.getState())
                             .destinationPincode(recipient.getPincode())
                             .destinationContactName(recipient.getName())
                             .destinationContactPhone(recipient.getPhone())
-                            .deliveryNotes("Deliver approved medicine request to the recipient.")
+                            .deliveryNotes("Go to the pharmacy first to collect the approved medicine, then deliver it to the recipient.")
                             .build();
                     Delivery saved = deliveryRepository.save(delivery);
                     deliveryService.notifyEligiblePartners(saved.getId());
@@ -104,9 +102,23 @@ public class DeliveryCreationService {
         return pharmacy;
     }
 
-    private void requireAddress(User user, String party) {
-        if (user == null || user.getAddress() == null || user.getAddress().isBlank()) {
-            throw new IllegalStateException("A complete " + party + " address is required before delivery creation");
+    /**
+     * Uses the full street address when the profile has one. If only locality details are
+     * available (city / state / pincode captured at signup) the job is still created and the
+     * agent is told the street address was not shared, so approvals are never blocked.
+     */
+    private String resolveAddress(User user, String party) {
+        if (user == null) {
+            throw new IllegalStateException("A " + party + " address is required before delivery creation");
         }
+        if (user.getAddress() != null && !user.getAddress().isBlank()) {
+            return user.getAddress().trim();
+        }
+        boolean hasLocality = java.util.stream.Stream.of(user.getCity(), user.getState(), user.getPincode())
+                .anyMatch(part -> part != null && !part.isBlank());
+        if (!hasLocality) {
+            throw new IllegalStateException("A " + party + " address is required before delivery creation");
+        }
+        return "Street address not shared";
     }
 }

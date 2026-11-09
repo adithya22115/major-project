@@ -47,6 +47,8 @@ public final class DtoMapper {
                 .id(donation.getId())
                 .donorId(donation.getDonor().getId())
                 .donorName(donation.getDonor().getName())
+                .donorPhone(donation.getDonor().getPhone())
+                .donorAddress(donation.getDonor().getAddress())
                 .medicineId(donation.getMedicine().getId())
                 .medicineName(donation.getMedicine().getMedicineName())
                 .medicineCategory(donation.getMedicine().getCategory())

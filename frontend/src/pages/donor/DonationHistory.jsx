@@ -16,7 +16,7 @@ const DonationHistory = () => {
       try {
         const data = await getDonations();
         setDonations(data);
-      } catch (err) {
+      } catch (_err) {
         toast.error('Failed to load donation history');
       } finally {
         setLoading(false);

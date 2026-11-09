@@ -1,8 +1,9 @@
 import api from './api';
 
 export const createDonation = async (formData) => {
+  const token = localStorage.getItem('token');
   const response = await api.post('/donations', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
+    headers: { 'Content-Type': 'multipart/form-data', Authorization: `Bearer ${token}` },
   });
   return response.data;
 };

@@ -1,9 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Navbar from '../components/common/Navbar';
 import Footer from '../components/common/Footer';
-import { Heart, ShieldCheck, Package, Users, ArrowRight, Building2, TrendingUp, MapPin, Loader2, CheckCircle, AlertTriangle } from 'lucide-react';
+import {
+  Heart, ShieldCheck, Package, Users, ArrowRight,
+  Building2, TrendingUp, MapPin, Loader2, CheckCircle,
+  AlertTriangle, Truck
+} from 'lucide-react';
 import HealthAssistantWidget from '../components/common/HealthAssistantWidget';
 import { getCurrentPosition } from '../utils/geo';
 
@@ -209,7 +213,7 @@ const LandingPage = () => {
   const [guestModal, setGuestModal] = useState(null);
   const navigate = useNavigate();
   const location = useLocation();
-  const { user } = useAuth();
+  const { user: _user } = useAuth();
 
   useEffect(() => {
     if (location.hash) {
@@ -265,6 +269,23 @@ const LandingPage = () => {
                   Find Medicines <ArrowRight className="h-5 w-5" />
                 </button>
               </div>
+
+              {/* Delivery Partner Quick Access */}
+              <div className="mt-8 pt-6 border-t border-theme/40 flex flex-wrap items-center justify-center lg:justify-start gap-3 text-sm">
+                <span className="text-muted font-medium">Deliver with us:</span>
+                <Link
+                  to="/delivery/register"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-400 border border-cyan-500/30 font-semibold transition-all hover:scale-[1.02]"
+                >
+                  <Truck className="w-4 h-4" /> Become a Delivery Partner
+                </Link>
+                <Link
+                  to="/login?tab=delivery"
+                  className="text-muted hover:text-cyan-400 font-medium transition-colors"
+                >
+                  Delivery Login →
+                </Link>
+              </div>
             </div>
             <div className="relative mt-12 lg:mt-0 lg:ml-10 group">
               <div className="absolute -inset-2 bg-gradient-to-r from-blue-500 to-emerald-500 rounded-2xl blur opacity-30 group-hover:opacity-50 transition duration-500"></div>
@@ -308,7 +329,7 @@ const LandingPage = () => {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
             {[
               {
                 icon: Heart,
@@ -321,23 +342,30 @@ const LandingPage = () => {
                 icon: ShieldCheck,
                 bg: 'bg-emerald-500/10',
                 iconColor: 'text-emerald-400',
-                step: '2. Verification Process',
+                step: '2. Pharmacy Verification',
                 desc: 'Partner pharmacies review and verify the donated medicines for safety and quality.',
+              },
+              {
+                icon: Truck,
+                bg: 'bg-cyan-500/10',
+                iconColor: 'text-cyan-400',
+                step: '3. Delivery Network',
+                desc: 'Verified delivery partners pick up and safely transport medicines to distribution hubs.',
               },
               {
                 icon: Package,
                 bg: 'bg-amber-500/10',
                 iconColor: 'text-amber-400',
-                step: '3. Request Medicine',
-                desc: 'Patients in need can browse the verified pool and request medicines for free.',
+                step: '4. Safe Redistribution',
+                desc: 'Patients in need can browse the verified pool and receive essential medicines.',
               },
             ].map(({ icon: Icon, bg, iconColor, step, desc }) => (
-              <div key={step} className="text-center">
-                <div className={`mx-auto flex h-24 w-24 items-center justify-center rounded-full ${bg} border border-theme mb-6`}>
-                  <Icon className={`h-10 w-10 ${iconColor}`} />
+              <div key={step} className="text-center bg-surface/60 border border-theme rounded-2xl p-6">
+                <div className={`mx-auto flex h-20 w-20 items-center justify-center rounded-2xl ${bg} border border-theme mb-5`}>
+                  <Icon className={`h-8 w-8 ${iconColor}`} />
                 </div>
-                <h3 className="text-xl font-bold text-primary mb-2">{step}</h3>
-                <p className="text-muted">{desc}</p>
+                <h3 className="text-lg font-bold text-primary mb-2">{step}</h3>
+                <p className="text-sm text-muted leading-relaxed">{desc}</p>
               </div>
             ))}
           </div>
@@ -456,12 +484,20 @@ const LandingPage = () => {
           <p className="text-xl text-blue-200 mb-10">
             Join thousands of users who are already reducing waste and saving lives.
           </p>
-          <button
-            onClick={() => setGuestModal('DONOR')}
-            className="inline-block bg-white text-blue-700 font-bold px-8 py-4 rounded-xl text-lg hover:bg-blue-50 transition-colors shadow-lg"
-          >
-            Start Now
-          </button>
+          <div className="flex flex-col sm:flex-row justify-center gap-4">
+            <button
+              onClick={() => setGuestModal('DONOR')}
+              className="bg-white text-blue-700 font-bold px-8 py-4 rounded-xl text-lg hover:bg-blue-50 transition-colors shadow-lg"
+            >
+              Start Donating
+            </button>
+            <Link
+              to="/delivery/register"
+              className="inline-flex items-center justify-center gap-2 bg-blue-800/80 hover:bg-blue-800 border border-white/20 text-white font-bold px-8 py-4 rounded-xl text-lg transition-colors shadow-lg"
+            >
+              <Truck className="w-5 h-5" /> Join as Delivery Partner
+            </Link>
+          </div>
         </div>
       </section>
 

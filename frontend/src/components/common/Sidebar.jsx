@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, PlusCircle, History, User,
   Package, ClipboardList, Clock, BarChart3, Users,
-  Pill, ShieldCheck, Settings, LogOut, FileCheck, Home
+  Pill, ShieldCheck, Settings, LogOut, FileCheck, Home, QrCode, Truck
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -37,15 +37,16 @@ const Sidebar = ({ mobileOpen = false, onNavigate }) => {
         ];
       case 'PHARMACY':
         return [
-          { icon: FileCheck,       label: 'Verification',     path: '/pharmacy/verification' },
+          { icon: FileCheck,       label: 'License Verification', path: '/pharmacy/verification' },
           ...(user.verified ? [
-            { icon: LayoutDashboard, label: 'Dashboard',         path: '/pharmacy/dashboard' },
-            { icon: Clock,           label: 'Pending Donations',  path: '/pharmacy/pending' },
-            { icon: Package,         label: 'Inventory',         path: '/pharmacy/inventory' },
-            { icon: ClipboardList,   label: 'Requests',          path: '/pharmacy/requests' },
-            { icon: BarChart3,       label: 'Reports',           path: '/pharmacy/reports' },
+            { icon: LayoutDashboard, label: 'Dashboard',            path: '/pharmacy/dashboard' },
+            { icon: QrCode,          label: 'Verify Donations & QR', path: '/pharmacy/pending' },
+            { icon: Truck,           label: 'Incoming Deliveries',   path: '/pharmacy/incoming' },
+            { icon: Package,         label: 'Inventory',            path: '/pharmacy/inventory' },
+            { icon: ClipboardList,   label: 'Requests',             path: '/pharmacy/requests' },
+            { icon: BarChart3,       label: 'Reports',              path: '/pharmacy/reports' },
           ] : []),
-          { icon: User,            label: 'Profile',           path: '/profile' },
+          { icon: User,            label: 'Profile',              path: '/profile' },
         ];
       case 'ADMIN':
         return [
@@ -118,24 +119,23 @@ const Sidebar = ({ mobileOpen = false, onNavigate }) => {
       </div>
 
       {/* Account action */}
-      <div className="p-3 border-t border-theme shrink-0">
-        {isGuest ? (
+      <div className="p-3 border-t border-theme shrink-0 space-y-1">
+        {isGuest && (
           <button
             onClick={handleBackToHome}
-            className="flex items-center gap-3 w-full px-3 py-2.5 text-sm font-medium text-blue-400 hover:bg-blue-500/10 rounded-lg transition-colors"
+            className="flex items-center gap-3 w-full px-3 py-2 text-sm font-medium text-blue-400 hover:bg-blue-500/10 rounded-lg transition-colors"
           >
             <Home className="h-5 w-5 shrink-0" />
             Back to Home
           </button>
-        ) : (
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-3 w-full px-3 py-2.5 text-sm font-medium text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
-          >
-            <LogOut className="h-5 w-5 shrink-0" />
-            Logout
-          </button>
         )}
+        <button
+          onClick={handleLogout}
+          className="flex items-center gap-3 w-full px-3 py-2 text-sm font-medium text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+        >
+          <LogOut className="h-5 w-5 shrink-0" />
+          {isGuest ? 'Exit Guest Mode' : 'Logout'}
+        </button>
       </div>
     </div>
   );

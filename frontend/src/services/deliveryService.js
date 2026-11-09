@@ -20,3 +20,18 @@ export const getRecipientTrackings = () =>
 
 export const getRecipientTracking = (id) =>
   api.get(`/deliveries/${id}/tracking`).then((r) => r.data);
+
+export const getIncomingDeliveries = () =>
+  api.get('/deliveries/incoming').then((r) => r.data);
+
+export const getReceivedDeliveries = () =>
+  api.get('/deliveries/received').then((r) => r.data);
+
+export const confirmDeliveryReceipt = (id, data) =>
+  api.post(`/deliveries/${id}/receive`, data).then((r) => r.data);
+
+export const rejectDeliveryReceipt = (id, data) =>
+  api.post(`/deliveries/${id}/reject-receipt`, data).then((r) => r.data);
+
+export const getDeliveryReceiptQr = (id) =>
+  api.get(`/deliveries/${id}/receipt-qr`).then((r) => r.data);

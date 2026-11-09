@@ -5,6 +5,7 @@ import com.medicycle.enums.DeliveryType;
 import lombok.Builder;
 import lombok.Value;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Value
@@ -16,22 +17,33 @@ public class DeliveryResponse {
     Long assignedPartnerId;
     Long donationId;
     Long medicineRequestId;
+    Long pharmacyId;
+    String pharmacyName;
+    String medicineName;
+    String batchNumber;
+    LocalDate expiryDate;
+    Integer quantity;
+    Integer receivedQuantity;
+    LocalDateTime receiptConfirmedAt;
+    String inventoryQrToken;
+    String inventoryQrFileName;
+    Boolean receiptRejected;
+    String receiptRemarks;
     String pickupAddress;
     String pickupCity;
     String pickupState;
     String pickupPincode;
+    String pickupContactName;
+    String pickupContactPhone;
     String destinationAddress;
     String destinationCity;
     String destinationState;
     String destinationPincode;
-    String deliveryNotes;
-    String proofOfDeliveryReference;
-    String pickupContactName;
-    String pickupContactPhone;
     String destinationContactName;
     String destinationContactPhone;
-    String medicineName;
-    Integer quantity;
+    String routeInstruction;
+    String deliveryNotes;
+    String proofOfDeliveryReference;
     DeliveryLocationResponse currentLocation;
     LocalDateTime createdAt;
     LocalDateTime updatedAt;

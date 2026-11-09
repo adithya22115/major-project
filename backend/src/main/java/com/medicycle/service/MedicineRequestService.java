@@ -139,9 +139,10 @@ public class MedicineRequestService {
         int quantity = medicineRequest.getRequestedQuantity();
 
         if (update.getStatus() == RequestStatus.APPROVED || update.getStatus() == RequestStatus.COMPLETED) {
-            medicineRequest.setStatus(RequestStatus.COMPLETED);
+            medicineRequest.setStatus(RequestStatus.APPROVED);
             medicineRequest.setApprovedBy(approver);
             deliveryCreationService.createPharmacyToRecipientDelivery(medicineRequest, approverId);
+            medicineRequest.setStatus(RequestStatus.COMPLETED);
             notificationService.createNotification(
                     medicineRequest.getRecipient(),
                     "Request Completed",
@@ -193,6 +194,15 @@ public class MedicineRequestService {
 
     @Transactional
     public MedicineRequestResponse approveForQr(Long requestId, Long approverId) {
+        return approveForQr(requestId, approverId, true);
+    }
+
+    /**
+     * Approves a request for pickup. When the pickup happens through QR handoff at the pharmacy
+     * counter, no pharmacy-to-recipient delivery job is needed.
+     */
+    @Transactional
+    public MedicineRequestResponse approveForQr(Long requestId, Long approverId, boolean createDelivery) {
         MedicineRequest medicineRequest = requestRepository.findById(requestId)
                 .orElseThrow(() -> new ResourceNotFoundException("Request not found: " + requestId));
         if (medicineRequest.getStatus() != RequestStatus.PENDING) {
@@ -202,6 +212,9 @@ public class MedicineRequestService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + approverId));
         medicineRequest.setStatus(RequestStatus.APPROVED);
         medicineRequest.setApprovedBy(approver);
+        if (createDelivery) {
+            deliveryCreationService.createPharmacyToRecipientDelivery(medicineRequest, approverId);
+        }
         notificationService.createNotification(
                 medicineRequest.getRecipient(),
                 "Request Approved",

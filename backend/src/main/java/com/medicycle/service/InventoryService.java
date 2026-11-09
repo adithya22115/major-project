@@ -58,6 +58,31 @@ public class InventoryService {
         inventoryRepository.save(inventory);
     }
 
+    /**
+     * Inventory credit for pharmacist receipt confirmation. The medicine row is locked so two
+     * receipts for the same medicine cannot lose an update, and a missing inventory record is
+     * created once instead of racing on the unique medicine id.
+     */
+    @Transactional
+    public int addReceivedQuantity(Medicine medicine, int quantity) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Received quantity must be greater than zero");
+        }
+        Medicine locked = medicineRepository.findByIdForUpdate(medicine.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Medicine not found: " + medicine.getId()));
+        Inventory inventory = getOrCreateInventory(locked);
+        inventory.setAvailableQuantity(inventory.getAvailableQuantity() + quantity);
+        inventoryRepository.save(inventory);
+        return inventory.getAvailableQuantity();
+    }
+
+    @Transactional(readOnly = true)
+    public int getAvailableQuantity(Medicine medicine) {
+        return inventoryRepository.findByMedicineId(medicine.getId())
+                .map(Inventory::getAvailableQuantity)
+                .orElse(0);
+    }
+
     @Transactional
     public void reserveQuantity(Medicine medicine, int quantity) {
         Inventory inventory = getOrCreateInventory(medicine);

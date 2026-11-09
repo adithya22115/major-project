@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
@@ -32,6 +31,7 @@ import RecipientDeliveryTrackingPage from './pages/recipient/RecipientDeliveryTr
 // Pharmacy pages
 import PharmacyDashboard from './pages/pharmacy/PharmacyDashboard';
 import PendingDonations from './pages/pharmacy/PendingDonations';
+import IncomingDeliveries from './pages/pharmacy/IncomingDeliveries';
 import InventoryManagement from './pages/pharmacy/InventoryManagement';
 import PharmacyRequests from './pages/pharmacy/PharmacyRequests';
 import PharmacyVerification from './pages/pharmacy/PharmacyVerification';
@@ -79,28 +79,20 @@ function App() {
 
   const getDashboardPath = (role, verified) => {
     switch (role) {
-      case 'DONOR':
-        return '/donor/dashboard';
-      case 'RECIPIENT':
-        return '/recipient/dashboard';
-      case 'PHARMACY':
-        return verified ? '/pharmacy/dashboard' : '/pharmacy/verification';
-      case 'ADMIN':
-        return '/admin/dashboard';
-      case 'DOCTOR':
-        return verified ? '/doctor/dashboard' : '/doctor/verification';
-      case 'DELIVERY_PARTNER':
-        return verified ? '/delivery/dashboard' : '/delivery/pending';
-      default:
-        return '/';
+      case 'DONOR': return '/donor/dashboard';
+      case 'RECIPIENT': return '/recipient/dashboard';
+      case 'PHARMACY': return verified ? '/pharmacy/dashboard' : '/pharmacy/verification';
+      case 'ADMIN': return '/admin/dashboard';
+      case 'DOCTOR': return verified ? '/doctor/dashboard' : '/doctor/verification';
+      case 'DELIVERY_PARTNER': return verified ? '/delivery/dashboard' : '/delivery/pending';
+      default: return '/';
     }
   };
 
-  const isAuthenticated = Boolean(user && !user.isGuest);
+  const isAuthenticated = Boolean(user);
   const isDonor = isAuthenticated && user.role === 'DONOR';
   const isRecipient = isAuthenticated && user.role === 'RECIPIENT';
   const isPharmacy = isAuthenticated && user.role === 'PHARMACY';
-  const isAdmin = isAuthenticated && user.role === 'ADMIN';
   const isDoctor = isAuthenticated && user.role === 'DOCTOR';
   const isDeliveryPartner = isAuthenticated && user.role === 'DELIVERY_PARTNER';
 
@@ -109,30 +101,16 @@ function App() {
   const deliveryVerified = isDeliveryPartner && user.verified === true;
 
   const requireRole = (allowed, element) => {
-    if (!isAuthenticated) {
-      return <Navigate to="/staff-login" replace />;
-    }
-
-    if (!allowed.includes(user.role)) {
-      return <Navigate to={getDashboardPath(user.role, user.verified)} replace />;
-    }
-
+    if (!isAuthenticated) return <Navigate to="/login" replace />;
+    if (!allowed.includes(user.role)) return <Navigate to={getDashboardPath(user.role, user.verified)} replace />;
     return element;
   };
 
   const requireVerifiedPharmacy = (element) => {
-    if (!isAuthenticated) {
-      return <Navigate to="/staff-login" replace />;
-    }
-
-    if (!isPharmacy) {
-      return <Navigate to={getDashboardPath(user.role, user.verified)} replace />;
-    }
-
-    if (!pharmacyVerified) {
-      return <Navigate to="/pharmacy/verification" replace />;
-    }
-
+    if (!isAuthenticated) return <Navigate to="/staff-login" replace />;
+    if (user.role === 'ADMIN') return element;
+    if (!isPharmacy) return <Navigate to={getDashboardPath(user.role, user.verified)} replace />;
+    if (!pharmacyVerified) return <Navigate to="/pharmacy/verification" replace />;
     return element;
   };
 
@@ -142,30 +120,18 @@ function App() {
         <Toaster position="top-right" />
 
         <Routes>
-          {/* Public landing page */}
-          <Route
-            path="/"
-            element={
-              isDonor || isRecipient
-                ? <Navigate to={getDashboardPath(user.role, user.verified)} replace />
-                : <LandingPage />
-            }
-          />
+          {/* ─── Public ─── */}
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/landing" element={<LandingPage />} />
 
-          {/* Authentication */}
           <Route
             path="/login"
-            element={
-              isAuthenticated
-                ? <Navigate to={getDashboardPath(user.role, user.verified)} replace />
-                : <LoginPage />
-            }
+            element={isAuthenticated && !user?.isGuest ? <Navigate to={getDashboardPath(user.role, user.verified)} replace /> : <LoginPage />}
           />
-
           <Route
             path="/staff-login"
             element={
-              isAuthenticated
+              isAuthenticated && !user?.isGuest && ['ADMIN', 'DOCTOR', 'PHARMACY'].includes(user?.role)
                 ? <Navigate to={getDashboardPath(user.role, user.verified)} replace />
                 : <LoginPage staffOnly />
             }
@@ -176,256 +142,130 @@ function App() {
 
           <Route
             path="/register"
-            element={
-              isAuthenticated
-                ? <Navigate to={getDashboardPath(user.role, user.verified)} replace />
-                : <RegisterPage />
-            }
+            element={isAuthenticated ? <Navigate to={getDashboardPath(user.role, user.verified)} replace /> : <RegisterPage />}
           />
 
-          {/* Doctor registration */}
+          {/* ─── Staff Registration ─── */}
           <Route
             path="/doctor-register"
-            element={
-              isAuthenticated
-                ? <Navigate to={getDashboardPath(user.role, user.verified)} replace />
-                : <DoctorRegisterPage />
-            }
+            element={isAuthenticated ? <Navigate to={getDashboardPath(user.role, user.verified)} replace /> : <DoctorRegisterPage />}
           />
-
           <Route
             path="/doctor/register"
-            element={
-              isAuthenticated
-                ? <Navigate to={getDashboardPath(user.role, user.verified)} replace />
-                : <DoctorRegisterPage />
-            }
+            element={isAuthenticated ? <Navigate to={getDashboardPath(user.role, user.verified)} replace /> : <DoctorRegisterPage />}
           />
-
-          {/* Pharmacy registration */}
           <Route
             path="/pharmacy-register"
-            element={
-              isAuthenticated
-                ? <Navigate to={getDashboardPath(user.role, user.verified)} replace />
-                : <PharmacyRegisterPage />
-            }
+            element={isAuthenticated ? <Navigate to={getDashboardPath(user.role, user.verified)} replace /> : <PharmacyRegisterPage />}
           />
-
           <Route
             path="/pharmacy/register"
-            element={
-              isAuthenticated
-                ? <Navigate to={getDashboardPath(user.role, user.verified)} replace />
-                : <PharmacyRegisterPage />
-            }
+            element={isAuthenticated ? <Navigate to={getDashboardPath(user.role, user.verified)} replace /> : <PharmacyRegisterPage />}
           />
 
-          {/* Delivery partner registration */}
+          {/* ─── Delivery Partner Registration & Login ─── */}
           <Route
             path="/delivery/register"
+            element={isAuthenticated ? <Navigate to={getDashboardPath(user.role, user.verified)} replace /> : <DeliveryPartnerRegisterPage />}
+          />
+          <Route
+            path="/delivery-register"
+            element={isAuthenticated ? <Navigate to={getDashboardPath(user.role, user.verified)} replace /> : <DeliveryPartnerRegisterPage />}
+          />
+          <Route
+            path="/delivery/login"
             element={
-              isAuthenticated
+              isAuthenticated && !user?.isGuest && user?.role === 'DELIVERY_PARTNER'
                 ? <Navigate to={getDashboardPath(user.role, user.verified)} replace />
-                : <DeliveryPartnerRegisterPage />
+                : <LoginPage defaultTab="delivery" />
             }
           />
-
+          {/* Pending approval — accessible before Layout (unverified partner lands here) */}
           <Route path="/delivery/pending" element={<DeliveryPendingPage />} />
 
-          {/* Application pages */}
+          {/* ─── Authenticated / Layout pages ─── */}
           <Route element={<Layout />}>
+
             {/* Donor */}
-            <Route
-              path="/donor/dashboard"
-              element={requireRole(['DONOR'], <DonorDashboard />)}
-            />
-
-            <Route
-              path="/donor/donate"
-              element={requireRole(['DONOR'], <DonateMedicine />)}
-            />
-
-            <Route
-              path="/donor/donations"
-              element={requireRole(['DONOR'], <DonationHistory />)}
-            />
+            <Route path="/donor/dashboard"  element={requireRole(['DONOR'], <DonorDashboard />)} />
+            <Route path="/donor/donate"     element={requireRole(['DONOR'], <DonateMedicine />)} />
+            <Route path="/donor/donations"  element={requireRole(['DONOR'], <DonationHistory />)} />
 
             {/* Recipient */}
-            <Route
-              path="/recipient/dashboard"
-              element={requireRole(['RECIPIENT'], <RecipientDashboard />)}
-            />
+            <Route path="/recipient/dashboard"       element={requireRole(['RECIPIENT'], <RecipientDashboard />)} />
+            <Route path="/recipient/medicines"       element={requireRole(['RECIPIENT'], <MedicinePool />)} />
+            <Route path="/recipient/medicines/:id"   element={requireRole(['RECIPIENT'], <MedicineDetails />)} />
+            <Route path="/recipient/requests"        element={requireRole(['RECIPIENT'], <MyRequests />)} />
+            <Route path="/recipient/deliveries"      element={requireRole(['RECIPIENT'], <RecipientDeliveriesPage />)} />
+            <Route path="/recipient/deliveries/:id"  element={requireRole(['RECIPIENT'], <RecipientDeliveryTrackingPage />)} />
 
-            <Route
-              path="/recipient/medicines"
-              element={requireRole(['RECIPIENT'], <MedicinePool />)}
-            />
-
-            <Route
-              path="/recipient/medicines/:id"
-              element={requireRole(['RECIPIENT'], <MedicineDetails />)}
-            />
-
-            <Route
-              path="/recipient/requests"
-              element={requireRole(['RECIPIENT'], <MyRequests />)}
-            />
-
-            <Route
-              path="/recipient/deliveries"
-              element={requireRole(['RECIPIENT'], <RecipientDeliveriesPage />)}
-            />
-
-            <Route
-              path="/recipient/deliveries/:id"
-              element={requireRole(['RECIPIENT'], <RecipientDeliveryTrackingPage />)}
-            />
-
-            {/* Pharmacy verification is accessible to pharmacy accounts
-                that have not yet been verified. */}
+            {/* Pharmacy */}
             <Route
               path="/pharmacy/verification"
-              element={
-                isPharmacy
-                  ? <PharmacyVerification />
-                  : <Navigate to="/staff-login" replace />
-              }
+              element={isPharmacy ? <PharmacyVerification /> : <Navigate to="/staff-login" replace />}
             />
-
-            {/* Pharmacy dashboard */}
-            <Route
-              path="/pharmacy/dashboard"
-              element={requireVerifiedPharmacy(<PharmacyDashboard />)}
-            />
-
-            <Route
-              path="/pharmacy/pending"
-              element={requireVerifiedPharmacy(<PendingDonations />)}
-            />
-
-            <Route
-              path="/pharmacy/inventory"
-              element={requireVerifiedPharmacy(<InventoryManagement />)}
-            />
-
-            <Route
-              path="/pharmacy/requests"
-              element={requireVerifiedPharmacy(<PharmacyRequests />)}
-            />
-
-            <Route
-              path="/pharmacy/reports"
-              element={requireVerifiedPharmacy(<Reports />)}
-            />
+            <Route path="/pharmacy/dashboard"  element={requireVerifiedPharmacy(<PharmacyDashboard />)} />
+            <Route path="/pharmacy/pending"      element={requireVerifiedPharmacy(<PendingDonations />)} />
+            <Route path="/pharmacy/pending/:id"  element={requireVerifiedPharmacy(<PendingDonations />)} />
+            <Route path="/pharmacy/incoming"    element={requireVerifiedPharmacy(<IncomingDeliveries />)} />
+            <Route path="/pharmacy/inventory"  element={requireVerifiedPharmacy(<InventoryManagement />)} />
+            <Route path="/pharmacy/requests"   element={requireVerifiedPharmacy(<PharmacyRequests />)} />
+            <Route path="/pharmacy/reports"    element={requireVerifiedPharmacy(<Reports />)} />
 
             {/* Doctor */}
             <Route
               path="/doctor/verification"
-              element={
-                isDoctor
-                  ? <DoctorVerification />
-                  : <Navigate to="/staff-login" replace />
-              }
+              element={isDoctor ? <DoctorVerification /> : <Navigate to="/staff-login" replace />}
             />
-
             <Route
               path="/doctor/dashboard"
               element={
-                !isDoctor
-                  ? <Navigate to="/staff-login" replace />
-                  : doctorVerified
-                    ? <DoctorDashboard />
-                    : <Navigate to="/doctor/verification" replace />
+                !isDoctor ? <Navigate to="/staff-login" replace />
+                  : doctorVerified ? <DoctorDashboard />
+                  : <Navigate to="/doctor/verification" replace />
               }
             />
 
-            {/* Delivery Partner */}
+            {/* Delivery Partner (AVAILABLE → ASSIGNED → IN_TRANSIT → DELIVERED) */}
             <Route
               path="/delivery/dashboard"
               element={
-                !isDeliveryPartner
-                  ? <Navigate to="/staff-login" replace />
-                  : deliveryVerified
-                    ? <DeliveryDashboard />
-                    : <Navigate to="/delivery/pending" replace />
+                !isDeliveryPartner ? <Navigate to="/staff-login" replace />
+                  : deliveryVerified ? <DeliveryDashboard />
+                  : <Navigate to="/delivery/pending" replace />
               }
             />
-
-            <Route
-              path="/delivery/:id"
-              element={
-                !isDeliveryPartner
-                  ? <Navigate to="/staff-login" replace />
-                  : deliveryVerified
-                    ? <DeliveryDetailsPage />
-                    : <Navigate to="/delivery/pending" replace />
-              }
-            />
-
             <Route
               path="/delivery/history"
               element={
-                !isDeliveryPartner
-                  ? <Navigate to="/staff-login" replace />
-                  : deliveryVerified
-                    ? <DeliveryHistoryPage />
-                    : <Navigate to="/delivery/pending" replace />
+                !isDeliveryPartner ? <Navigate to="/staff-login" replace />
+                  : deliveryVerified ? <DeliveryHistoryPage />
+                  : <Navigate to="/delivery/pending" replace />
+              }
+            />
+            <Route
+              path="/delivery/:id"
+              element={
+                !isDeliveryPartner ? <Navigate to="/staff-login" replace />
+                  : deliveryVerified ? <DeliveryDetailsPage />
+                  : <Navigate to="/delivery/pending" replace />
               }
             />
 
             {/* Admin */}
-            <Route
-              path="/admin/dashboard"
-              element={requireRole(['ADMIN'], <AdminDashboard />)}
-            />
+            <Route path="/admin/dashboard"      element={requireRole(['ADMIN'], <AdminDashboard />)} />
+            <Route path="/admin/users"          element={requireRole(['ADMIN'], <UserManagement />)} />
+            <Route path="/admin/medicines"      element={requireRole(['ADMIN'], <AdminMedicines />)} />
+            <Route path="/admin/verifications"  element={requireRole(['ADMIN'], <AdminVerifications />)} />
+            <Route path="/admin/reports"        element={requireRole(['ADMIN'], <Reports />)} />
+            <Route path="/admin/settings"       element={requireRole(['ADMIN'], <Settings />)} />
 
-            <Route
-              path="/admin/users"
-              element={requireRole(['ADMIN'], <UserManagement />)}
-            />
+            {/* Shared */}
+            <Route path="/profile"       element={isAuthenticated ? <Profile /> : <Navigate to="/login" replace />} />
+            <Route path="/notifications" element={isAuthenticated ? <Notifications /> : <Navigate to="/login" replace />} />
 
-            <Route
-              path="/admin/medicines"
-              element={requireRole(['ADMIN'], <AdminMedicines />)}
-            />
-
-            <Route
-              path="/admin/verifications"
-              element={requireRole(['ADMIN'], <AdminVerifications />)}
-            />
-
-            <Route
-              path="/admin/reports"
-              element={requireRole(['ADMIN'], <Reports />)}
-            />
-
-            <Route
-              path="/admin/settings"
-              element={requireRole(['ADMIN'], <Settings />)}
-            />
-
-            {/* Shared authenticated pages */}
-            <Route
-              path="/profile"
-              element={
-                isAuthenticated
-                  ? <Profile />
-                  : <Navigate to="/login" replace />
-              }
-            />
-
-            <Route
-              path="/notifications"
-              element={
-                isAuthenticated
-                  ? <Notifications />
-                  : <Navigate to="/login" replace />
-              }
-            />
           </Route>
 
-          {/* Not found */}
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </BrowserRouter>
