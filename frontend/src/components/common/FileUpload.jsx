@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { UploadCloud, X, FileText, Image as ImageIcon } from 'lucide-react';
 
-const FileUpload = ({ onFileSelect, accept = 'image/*', maxSize = 5, multiple = false }) => {
+const FileUpload = ({ onFileSelect, accept = 'image/*', maxSize = 5, multiple = false, capture }) => {
   const [dragActive, setDragActive] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState([]);
   const inputRef = useRef(null);
@@ -77,6 +77,7 @@ const FileUpload = ({ onFileSelect, accept = 'image/*', maxSize = 5, multiple = 
           type="file"
           className="hidden"
           accept={accept}
+          capture={capture}
           multiple={multiple}
           onChange={handleChange}
         />

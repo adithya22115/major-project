@@ -99,6 +99,18 @@ public class Delivery {
     @Column(name = "destination_pincode", length = 20)
     private String destinationPincode;
 
+    @Column(name = "pickup_contact_name", length = 200)
+    private String pickupContactName;
+
+    @Column(name = "pickup_contact_phone", length = 40)
+    private String pickupContactPhone;
+
+    @Column(name = "destination_contact_name", length = 200)
+    private String destinationContactName;
+
+    @Column(name = "destination_contact_phone", length = 40)
+    private String destinationContactPhone;
+
     @Column(name = "delivery_notes", length = 2000)
     private String deliveryNotes;
 

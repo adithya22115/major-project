@@ -58,6 +58,7 @@ The platform also includes doctor consultation requests, uploaded-document revie
 - Automatic QR SVG download using the persisted filename format:
   `medicine-name-YYYY-MM-DD.svg`
 - Medicine-image analysis pipeline with structured extraction, confidence, and mismatch warnings
+- Donor medicine scanning with mobile camera capture, preview, field-level confidence, and manual-entry fallback
 - OpenAI-compatible LLM integration with a safe fallback when an external provider is unavailable
 - Doctor appointment and consultation workflow
 - Admin review of uploaded doctor and pharmacist verification documents
@@ -203,6 +204,8 @@ Copy-Item backend\src\main\resources\application.properties.example `
 
 Set local database, JWT, CORS, upload, mail, and optional LLM values in the local properties file. Do not commit local secrets or populated `.env` files.
 
+For delivery navigation and tracking, set `VITE_GOOGLE_MAPS_API_KEY` in the frontend/container environment. Use a browser-restricted key limited to the deployed origin and enable Google Maps JavaScript API, Directions API, and Geocoding API. The key is intentionally public to the browser; never place a server credential in frontend code.
+
 ### 3. Install frontend dependencies
 
 ```bash
@@ -278,7 +281,14 @@ With the backend running, open:
 - Swagger UI: `http://localhost:8080/swagger-ui.html`
 - OpenAPI JSON: `http://localhost:8080/api-docs`
 
-All protected endpoints require a valid bearer access token unless the endpoint is explicitly public. The API is organized around authentication, donations, medicine requests, inventory, verification, appointments, notifications, files, administration, and health assistance.
+All protected endpoints require a valid bearer access token unless the endpoint is explicitly public. The API is organized around authentication, donations, medicine requests, inventory, verification, appointments, notifications, files, administration, health assistance, and delivery operations.
+
+Delivery tracking endpoints include:
+
+- `GET /api/deliveries/available`, `POST /api/deliveries/{id}/accept`, and `GET /api/deliveries/assigned` for verified partners.
+- `PUT /api/deliveries/{id}/status` for pickup and completion transitions.
+- `PUT /api/deliveries/{id}/location` for the assigned partner's validated active-delivery coordinates.
+- `GET /api/deliveries/tracking` and `GET /api/deliveries/{id}/tracking` for the authenticated recipient's own active deliveries only.
 
 ## Production deployment
 
@@ -335,7 +345,9 @@ npm run lint
 npm run build
 ```
 
-The completed project validation included backend automated tests, frontend production build validation, and browser walkthroughs for donor, recipient, pharmacist, doctor, and administrator workflows. The latest recorded backend run passed 137 tests with zero failures and zero errors.
+The delivery and medicine-scanning upgrades were validated with 166 backend tests, frontend lint, and a production build. Lint reports the repository's existing warnings but no errors; the production build completes successfully.
+
+The medicine scanner uses `POST /api/medicines/analyze-image` for authenticated donor/admin requests. It returns validated field-level extraction metadata and never approves, rejects, or submits a donation. Donors can always continue with manual entry when the vision provider is unavailable or uncertain.
 
 For a repeatable manual walkthrough, see [`docs/demo-walkthrough.md`](docs/demo-walkthrough.md) and [`docs/phase2-walkthrough.md`](docs/phase2-walkthrough.md).
 

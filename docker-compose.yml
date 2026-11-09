@@ -50,12 +50,17 @@ services:
       MEDICINE_ANALYSIS_API_KEY: ${MEDICINE_ANALYSIS_API_KEY:-}
       MEDICINE_ANALYSIS_API_URL: ${MEDICINE_ANALYSIS_API_URL:-https://api.openai.com/v1/chat/completions}
       MEDICINE_ANALYSIS_MODEL: ${MEDICINE_ANALYSIS_MODEL:-gpt-4o-mini}
+      MEDICINE_OCR_ENABLED: ${MEDICINE_OCR_ENABLED:-true}
+      MEDICINE_OCR_LOW_CONFIDENCE_THRESHOLD: ${MEDICINE_OCR_LOW_CONFIDENCE_THRESHOLD:-0.60}
+      MEDICINE_OCR_CONFIDENCE_THRESHOLD: ${MEDICINE_OCR_CONFIDENCE_THRESHOLD:-0.85}
     volumes:
       - uploads_data:/app/uploads
 
   frontend:
     build:
       context: ./frontend
+      args:
+        VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY:?Set VITE_GOOGLE_MAPS_API_KEY in .env}
     restart: unless-stopped
     depends_on:
       - backend

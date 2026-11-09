@@ -40,6 +40,12 @@ const MyRequests = () => {
         >
           Find Medicines
         </Link>
+        <Link
+          to="/recipient/deliveries"
+          className="border border-theme text-primary px-4 py-2 rounded-lg font-medium transition-colors hover:bg-surface2"
+        >
+          Track Delivery
+        </Link>
       </div>
 
       <div className="bg-surface rounded-xl shadow-sm border border-theme overflow-hidden">

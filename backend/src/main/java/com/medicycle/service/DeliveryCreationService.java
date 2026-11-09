@@ -42,10 +42,14 @@ public class DeliveryCreationService {
                             .pickupCity(donor.getCity())
                             .pickupState(donor.getState())
                             .pickupPincode(donor.getPincode())
+                            .pickupContactName(donor.getName())
+                            .pickupContactPhone(donor.getPhone())
                             .destinationAddress(pharmacy.getAddress())
                             .destinationCity(pharmacy.getCity())
                             .destinationState(pharmacy.getState())
                             .destinationPincode(pharmacy.getPincode())
+                            .destinationContactName(pharmacy.getName())
+                            .destinationContactPhone(pharmacy.getPhone())
                             .deliveryNotes("Collect approved medicine donation and deliver to the verifying pharmacy.")
                             .build();
                     Delivery saved = deliveryRepository.save(delivery);
@@ -73,10 +77,14 @@ public class DeliveryCreationService {
                             .pickupCity(pharmacy.getCity())
                             .pickupState(pharmacy.getState())
                             .pickupPincode(pharmacy.getPincode())
+                            .pickupContactName(pharmacy.getName())
+                            .pickupContactPhone(pharmacy.getPhone())
                             .destinationAddress(recipient.getAddress())
                             .destinationCity(recipient.getCity())
                             .destinationState(recipient.getState())
                             .destinationPincode(recipient.getPincode())
+                            .destinationContactName(recipient.getName())
+                            .destinationContactPhone(recipient.getPhone())
                             .deliveryNotes("Deliver approved medicine request to the recipient.")
                             .build();
                     Delivery saved = deliveryRepository.save(delivery);

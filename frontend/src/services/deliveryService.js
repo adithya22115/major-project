@@ -11,3 +11,12 @@ export const getAssignedDeliveries = (page = 0, size = 20) =>
 
 export const updateDeliveryStatus = (id, status) =>
   api.put(`/deliveries/${id}/status`, { status }).then((r) => r.data);
+
+export const updateDeliveryLocation = (id, location) =>
+  api.put(`/deliveries/${id}/location`, location).then((r) => r.data);
+
+export const getRecipientTrackings = () =>
+  api.get('/deliveries/tracking').then((r) => r.data);
+
+export const getRecipientTracking = (id) =>
+  api.get(`/deliveries/${id}/tracking`).then((r) => r.data);

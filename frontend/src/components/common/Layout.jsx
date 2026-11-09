@@ -18,6 +18,7 @@ const Layout = () => {
     if (path.includes('donations'))    return 'Donation History';
     if (path.includes('medicines'))    return 'Medicine Pool';
     if (path.includes('requests'))     return 'Requests';
+    if (path.includes('deliveries'))  return 'Track Delivery';
     if (path.includes('pending'))      return 'Pending Donations';
     if (path.includes('inventory'))    return 'Inventory';
     if (path.includes('users'))        return 'User Management';

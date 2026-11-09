@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { analyzeMedicineImage, createDonation } from '../../services/donationService';
 import FileUpload from '../../components/common/FileUpload';
@@ -10,6 +10,7 @@ const DonateMedicine = () => {
   const [loading, setLoading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [imageDecision, setImageDecision] = useState(null);
+  const [fieldConfidence, setFieldConfidence] = useState({});
   
   const [formData, setFormData] = useState({
     medicineName: '',
@@ -27,6 +28,18 @@ const DonateMedicine = () => {
   });
   
   const [images, setImages] = useState([]);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [scanMessage, setScanMessage] = useState('');
+
+  useEffect(() => {
+    if (!images[0]) {
+      setPreviewUrl('');
+      return undefined;
+    }
+    const url = URL.createObjectURL(images[0]);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [images]);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -38,11 +51,6 @@ const DonateMedicine = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (imageDecision === 'REJECT') {
-      toast.error('This medicine is expired and cannot be donated.');
-      return;
-    }
-    
     // Validate expiry date is in future
     if (new Date(formData.expiryDate) <= new Date()) {
       toast.error('Expiry date must be in the future');
@@ -83,17 +91,26 @@ const DonateMedicine = () => {
       const extracted = result.extractedFields || result;
       setFormData(prev => ({
         ...prev,
-        medicineName: extracted.medicineName || prev.medicineName,
-        dosage: extracted.dosage || prev.dosage,
+        medicineName: prev.medicineName || extracted.medicineName || prev.medicineName,
+        manufacturer: prev.manufacturer || extracted.manufacturer || prev.manufacturer,
+        dosage: prev.dosage || extracted.dosage || prev.dosage,
         quantity: extracted.quantity != null ? String(extracted.quantity) : prev.quantity,
         expiryDate: extracted.expiryDate ? extracted.expiryDate.slice(0, 7) : prev.expiryDate,
+        manufactureDate: extracted.manufactureDate ? extracted.manufactureDate.slice(0, 7) : prev.manufactureDate,
         batchNumber: extracted.batchNumber || prev.batchNumber,
+        requiresPrescription: extracted.requiresPrescription != null
+          ? (prev.requiresPrescription || extracted.requiresPrescription)
+          : prev.requiresPrescription,
       }));
       setImageDecision(result.decision || null);
-      if (result.decision === 'REJECT') {
-        toast.error('The image shows an expired medicine. Donation is blocked.');
+      setFieldConfidence(result.fieldConfidence || {});
+      setScanMessage(result.analysisAvailable
+        ? 'Review every detected value. AI extraction is advisory and pharmacy verification remains required.'
+        : 'Automatic detection was unsuccessful. Continue with manual entry; the uploaded image remains available.');
+      if (result.expiryExpired) {
+        toast.error('The extracted expiry appears expired. Review it manually before submitting.');
       } else if (result.decision === 'MANUAL_VERIFICATION') {
-        toast.error('Packaging or expiry could not be verified. A pharmacist must manually verify it.');
+        toast('Some fields need manual confirmation. You can continue editing the form.', { icon: '!' });
       }
       if (result.warning || result.mismatchWarning) {
         toast.error(result.warning || result.mismatchWarning);
@@ -209,21 +226,69 @@ const DonateMedicine = () => {
           <div className="mb-6">
             <label className={labelClass}>Medicine Photos (Optional, helps verification)</label>
             <p className="text-xs text-subtle mb-3">Upload clear photos showing the medicine name, batch number, and expiry date.</p>
-            <FileUpload 
+            <FileUpload
               onFileSelect={(files) => setImages(files)}
               accept="image/*"
               multiple={true}
               maxSize={5}
+              capture="environment"
             />
+            {images[0] && (
+              <div className="mt-4 flex items-center gap-4 rounded-lg border border-theme bg-surface2/40 p-3">
+                <img
+                  src={previewUrl}
+                  alt="Selected medicine packaging"
+                  className="h-20 w-20 rounded-lg object-cover border border-theme"
+                />
+                <div className="text-sm text-muted">
+                  <p className="text-primary font-medium">Scan Medicine</p>
+                  <p>Image selected. You can replace it or continue with manual entry at any time.</p>
+                </div>
+              </div>
+            )}
             <button
               type="button"
               onClick={handleAnalyzeImage}
               disabled={analyzing || images.length === 0}
               className="mt-3 px-4 py-2 border border-blue-500 text-blue-500 rounded-lg font-medium hover:bg-blue-500/10 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {analyzing ? 'Analyzing...' : 'Analyze image and auto-fill'}
+              {analyzing ? 'Analyzing Medicine Image...' : 'Scan Medicine'}
             </button>
+            {scanMessage && <p className="text-sm text-muted mt-3">{scanMessage}</p>}
+            {Object.keys(fieldConfidence).length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {Object.entries(fieldConfidence).filter(([, field]) => field?.value).map(([field, detail]) => (
+                  <span key={field} className={`text-xs px-2 py-1 rounded-full border ${
+                    detail.confidenceBand === 'HIGH'
+                      ? 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10'
+                      : detail.confidenceBand === 'MEDIUM'
+                        ? 'text-amber-400 border-amber-500/30 bg-amber-500/10'
+                        : 'text-red-400 border-red-500/30 bg-red-500/10'
+                  }`}>
+                    {field}: {detail.confidenceBand || 'LOW'} ({Math.round((detail.confidence || 0) * 100)}%)
+                  </span>
+                ))}
+              </div>
+            )}
             <p className="text-xs text-subtle mt-2">AI suggestions are not a substitute for checking the package yourself. You can edit every field.</p>
+            {imageDecision && imageDecision !== 'CONTINUE' && (
+              <button
+                type="button"
+                onClick={() => setScanMessage('Continue with Manual Entry selected. Complete the form using the package label.')}
+                className="mt-3 mr-2 px-3 py-1.5 rounded-lg border border-theme text-primary text-sm"
+              >
+                Continue with Manual Entry
+              </button>
+            )}
+            {images[0] && !analyzing && (
+              <button
+                type="button"
+                onClick={handleAnalyzeImage}
+                className="mt-3 px-3 py-1.5 rounded-lg border border-blue-500/50 text-blue-400 text-sm"
+              >
+                Try Scanning Again
+              </button>
+            )}
             {imageDecision && (
               <div className={`mt-3 rounded-lg border p-3 text-sm ${
                 imageDecision === 'CONTINUE' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
@@ -231,7 +296,7 @@ const DonateMedicine = () => {
                   : 'border-amber-500/30 bg-amber-500/10 text-amber-400'
               }`}>
                 {imageDecision === 'CONTINUE' && 'Packaging found. Expiry is valid. Continue with pharmacist verification.'}
-                {imageDecision === 'REJECT' && 'Expired medicine detected. This donation cannot be submitted.'}
+                {imageDecision === 'REJECT' && 'The extracted expiry appears expired. Review it manually; pharmacy verification remains authoritative.'}
                 {imageDecision === 'MANUAL_VERIFICATION' && 'Packaging or expiry could not be read. Submit only for manual pharmacist verification.'}
               </div>
             )}

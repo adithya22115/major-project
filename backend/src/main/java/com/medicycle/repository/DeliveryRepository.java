@@ -25,6 +25,9 @@ public interface DeliveryRepository extends JpaRepository<Delivery, Long> {
 
     List<Delivery> findByMedicineRequestIdOrderByCreatedAtDesc(Long medicineRequestId);
 
+    List<Delivery> findByMedicineRequestRecipientIdAndStatusInOrderByCreatedAtDesc(
+            Long recipientId, Collection<DeliveryStatus> statuses);
+
     boolean existsByDonationIdAndStatusIn(Long donationId, Collection<DeliveryStatus> statuses);
 
     boolean existsByMedicineRequestIdAndStatusIn(Long medicineRequestId, Collection<DeliveryStatus> statuses);

@@ -26,6 +26,13 @@ public class DeliveryResponse {
     String destinationPincode;
     String deliveryNotes;
     String proofOfDeliveryReference;
+    String pickupContactName;
+    String pickupContactPhone;
+    String destinationContactName;
+    String destinationContactPhone;
+    String medicineName;
+    Integer quantity;
+    DeliveryLocationResponse currentLocation;
     LocalDateTime createdAt;
     LocalDateTime updatedAt;
     LocalDateTime pickedUpAt;

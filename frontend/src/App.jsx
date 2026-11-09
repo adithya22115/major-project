@@ -26,6 +26,8 @@ import RecipientDashboard from './pages/recipient/RecipientDashboard';
 import MedicinePool from './pages/recipient/MedicinePool';
 import MedicineDetails from './pages/recipient/MedicineDetails';
 import MyRequests from './pages/recipient/MyRequests';
+import RecipientDeliveriesPage from './pages/recipient/RecipientDeliveriesPage';
+import RecipientDeliveryTrackingPage from './pages/recipient/RecipientDeliveryTrackingPage';
 
 // Pharmacy pages
 import PharmacyDashboard from './pages/pharmacy/PharmacyDashboard';
@@ -268,6 +270,16 @@ function App() {
             <Route
               path="/recipient/requests"
               element={requireRole(['RECIPIENT'], <MyRequests />)}
+            />
+
+            <Route
+              path="/recipient/deliveries"
+              element={requireRole(['RECIPIENT'], <RecipientDeliveriesPage />)}
+            />
+
+            <Route
+              path="/recipient/deliveries/:id"
+              element={requireRole(['RECIPIENT'], <RecipientDeliveryTrackingPage />)}
             />
 
             {/* Pharmacy verification is accessible to pharmacy accounts

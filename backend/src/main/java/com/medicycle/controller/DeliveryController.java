@@ -1,6 +1,7 @@
 package com.medicycle.controller;
 
 import com.medicycle.dto.request.DeliveryStatusUpdateRequest;
+import com.medicycle.dto.request.DeliveryLocationUpdateRequest;
 import com.medicycle.dto.response.DeliveryAvailabilityResponse;
 import com.medicycle.dto.response.DeliveryResponse;
 import com.medicycle.security.UserPrincipal;
@@ -54,6 +55,14 @@ public class DeliveryController {
             @Valid @RequestBody DeliveryStatusUpdateRequest request,
             @AuthenticationPrincipal UserPrincipal principal) {
         return ResponseEntity.ok(deliveryService.updateStatus(id, principal.getId(), request));
+    }
+
+    @PutMapping("/{id}/location")
+    public ResponseEntity<DeliveryResponse> updateLocation(
+            @PathVariable Long id,
+            @Valid @RequestBody DeliveryLocationUpdateRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(deliveryService.updateLocation(id, principal.getId(), request));
     }
 
     private Pageable pageable(int page, int size) {

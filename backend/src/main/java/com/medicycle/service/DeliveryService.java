@@ -1,14 +1,20 @@
 package com.medicycle.service;
 
 import com.medicycle.dto.request.DeliveryStatusUpdateRequest;
+import com.medicycle.dto.request.DeliveryLocationUpdateRequest;
 import com.medicycle.dto.response.DeliveryAvailabilityResponse;
+import com.medicycle.dto.response.DeliveryLocationResponse;
 import com.medicycle.dto.response.DeliveryResponse;
+import com.medicycle.dto.response.DeliveryTrackingResponse;
 import com.medicycle.entity.Delivery;
+import com.medicycle.entity.DeliveryLocation;
 import com.medicycle.entity.User;
 import com.medicycle.enums.DeliveryStatus;
+import com.medicycle.enums.DeliveryType;
 import com.medicycle.enums.RoleType;
 import com.medicycle.exception.ResourceNotFoundException;
 import com.medicycle.repository.DeliveryRepository;
+import com.medicycle.repository.DeliveryLocationRepository;
 import com.medicycle.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -18,14 +24,20 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 public class DeliveryService {
 
     private final DeliveryRepository deliveryRepository;
+    private final DeliveryLocationRepository deliveryLocationRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final AuditService auditService;
+
+    private static final int MAX_LOCATION_HISTORY = 20;
+    private static final long LOCATION_STALE_MINUTES = 2;
 
     @Transactional(readOnly = true)
     public Page<DeliveryAvailabilityResponse> getAvailableDeliveries(Pageable pageable) {
@@ -82,7 +94,92 @@ public class DeliveryService {
             throw new IllegalStateException("Invalid delivery status transition");
         }
         delivery.setStatus(next);
-        return toResponse(deliveryRepository.save(delivery));
+        DeliveryResponse response = toResponse(deliveryRepository.save(delivery));
+        auditService.log(delivery.getAssignedPartner(), "DELIVERY_STATUS_UPDATED", "Delivery", deliveryId);
+        return response;
+    }
+
+    @Transactional
+    public DeliveryResponse updateLocation(Long deliveryId, Long partnerId, DeliveryLocationUpdateRequest request) {
+        User partner = getEligiblePartner(partnerId);
+        if (request.getLatitude() == null || request.getLongitude() == null
+                || !Double.isFinite(request.getLatitude()) || !Double.isFinite(request.getLongitude())
+                || (request.getAccuracy() != null && !Double.isFinite(request.getAccuracy()))) {
+            throw new IllegalArgumentException("Location coordinates must be finite values");
+        }
+        Delivery delivery = deliveryRepository.findById(deliveryId)
+                .orElseThrow(() -> new ResourceNotFoundException("Delivery not found: " + deliveryId));
+
+        if (delivery.getAssignedPartner() == null
+                || !partnerId.equals(delivery.getAssignedPartner().getId())) {
+            throw new IllegalArgumentException("Delivery is not assigned to this partner");
+        }
+        if (delivery.getStatus() != DeliveryStatus.ASSIGNED
+                && delivery.getStatus() != DeliveryStatus.IN_TRANSIT) {
+            throw new IllegalStateException("Location updates are only allowed for active deliveries");
+        }
+
+        DeliveryLocation location = deliveryLocationRepository.save(DeliveryLocation.builder()
+                .delivery(delivery)
+                .partner(partner)
+                .latitude(request.getLatitude())
+                .longitude(request.getLongitude())
+                .accuracy(request.getAccuracy())
+                .capturedAt(LocalDateTime.now())
+                .build());
+
+        List<DeliveryLocation> history = deliveryLocationRepository
+                .findByDeliveryIdOrderByCapturedAtDesc(deliveryId);
+        if (history.size() > MAX_LOCATION_HISTORY) {
+            deliveryLocationRepository.deleteAll(history.subList(MAX_LOCATION_HISTORY, history.size()));
+        }
+        auditService.log(partner, "DELIVERY_LOCATION_UPDATED", "Delivery", deliveryId);
+        return toResponse(delivery);
+    }
+
+    @Transactional(readOnly = true)
+    public DeliveryTrackingResponse getRecipientTracking(Long deliveryId, Long recipientId) {
+        Delivery delivery = deliveryRepository.findById(deliveryId)
+                .orElseThrow(() -> new ResourceNotFoundException("Delivery not found: " + deliveryId));
+
+        if (delivery.getDeliveryType() != DeliveryType.PHARMACY_TO_RECIPIENT
+                || delivery.getMedicineRequest() == null
+                || delivery.getMedicineRequest().getRecipient() == null
+                || !recipientId.equals(delivery.getMedicineRequest().getRecipient().getId())
+                || (delivery.getStatus() != DeliveryStatus.ASSIGNED
+                    && delivery.getStatus() != DeliveryStatus.IN_TRANSIT)) {
+            throw new ResourceNotFoundException("Active delivery not found");
+        }
+
+        DeliveryLocationResponse location = latestLocation(deliveryId);
+        return toTrackingResponse(delivery, location);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DeliveryTrackingResponse> getRecipientTrackings(Long recipientId) {
+        return deliveryRepository
+                .findByMedicineRequestRecipientIdAndStatusInOrderByCreatedAtDesc(
+                        recipientId,
+                        Set.of(DeliveryStatus.ASSIGNED, DeliveryStatus.IN_TRANSIT))
+                .stream()
+                .map(delivery -> toTrackingResponse(delivery, latestLocation(delivery.getId())))
+                .toList();
+    }
+
+    private DeliveryTrackingResponse toTrackingResponse(
+            Delivery delivery, DeliveryLocationResponse location) {
+        return DeliveryTrackingResponse.builder()
+                .deliveryId(delivery.getId())
+                .status(delivery.getStatus())
+                .medicineName(delivery.getMedicineRequest().getMedicine().getMedicineName())
+                .quantity(delivery.getMedicineRequest().getRequestedQuantity())
+                .destinationAddress(delivery.getDestinationAddress())
+                .destinationCity(delivery.getDestinationCity())
+                .destinationState(delivery.getDestinationState())
+                .destinationPincode(delivery.getDestinationPincode())
+                .partnerLocation(location)
+                .lastUpdatedAt(location == null ? null : location.getCapturedAt())
+                .build();
     }
 
     @Transactional
@@ -133,6 +230,18 @@ public class DeliveryService {
     }
 
     private DeliveryResponse toResponse(Delivery delivery) {
+        String medicineName = delivery.getDeliveryType() == DeliveryType.DONOR_TO_PHARMACY
+                && delivery.getDonation() != null
+                && delivery.getDonation().getMedicine() != null
+                ? delivery.getDonation().getMedicine().getMedicineName()
+                : delivery.getMedicineRequest() != null && delivery.getMedicineRequest().getMedicine() != null
+                ? delivery.getMedicineRequest().getMedicine().getMedicineName()
+                : null;
+        Integer quantity = delivery.getDeliveryType() == DeliveryType.DONOR_TO_PHARMACY
+                && delivery.getDonation() != null
+                ? delivery.getDonation().getQuantity()
+                : delivery.getMedicineRequest() == null ? null : delivery.getMedicineRequest().getRequestedQuantity();
+
         return DeliveryResponse.builder()
                 .id(delivery.getId())
                 .deliveryType(delivery.getDeliveryType())
@@ -150,10 +259,32 @@ public class DeliveryService {
                 .destinationPincode(delivery.getDestinationPincode())
                 .deliveryNotes(delivery.getDeliveryNotes())
                 .proofOfDeliveryReference(delivery.getProofOfDeliveryReference())
+                .pickupContactName(delivery.getPickupContactName())
+                .pickupContactPhone(delivery.getPickupContactPhone())
+                .destinationContactName(delivery.getDestinationContactName())
+                .destinationContactPhone(delivery.getDestinationContactPhone())
+                .medicineName(medicineName)
+                .quantity(quantity)
+                .currentLocation(latestLocation(delivery.getId()))
                 .createdAt(delivery.getCreatedAt())
                 .updatedAt(delivery.getUpdatedAt())
                 .pickedUpAt(delivery.getPickedUpAt())
                 .deliveredAt(delivery.getDeliveredAt())
                 .build();
+    }
+
+    private DeliveryLocationResponse latestLocation(Long deliveryId) {
+        return java.util.Optional.ofNullable(
+                        deliveryLocationRepository.findByDeliveryIdOrderByCapturedAtDesc(deliveryId))
+                .orElse(List.of()).stream()
+                .findFirst()
+                .map(location -> DeliveryLocationResponse.builder()
+                        .latitude(location.getLatitude())
+                        .longitude(location.getLongitude())
+                        .accuracy(location.getAccuracy())
+                        .capturedAt(location.getCapturedAt())
+                        .stale(location.getCapturedAt().isBefore(LocalDateTime.now().minusMinutes(LOCATION_STALE_MINUTES)))
+                        .build())
+                .orElse(null);
     }
 }

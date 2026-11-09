@@ -50,7 +50,9 @@ public class SecurityConfig {
                 .headers(headers -> headers
                         .frameOptions(frame -> frame.sameOrigin())
                         .contentSecurityPolicy(csp -> csp.policyDirectives(
-                                "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'"
+                                "default-src 'self'; script-src 'self' https://maps.googleapis.com https://maps.gstatic.com; " +
+                                "style-src 'self' 'unsafe-inline'; img-src 'self' data: https://maps.googleapis.com https://maps.gstatic.com; " +
+                                "font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://maps.googleapis.com https://maps.gstatic.com"
                         ))
                         .httpStrictTransportSecurity(hsts -> hsts
                                 .includeSubDomains(true)

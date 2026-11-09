@@ -33,6 +33,7 @@ const Sidebar = ({ mobileOpen = false, onNavigate }) => {
           { icon: LayoutDashboard, label: 'Dashboard',    path: '/recipient/dashboard' },
           { icon: Package,         label: 'Medicine Pool', path: '/recipient/medicines' },
           { icon: ClipboardList,   label: 'My Requests',  path: '/recipient/requests' },
+          { icon: Clock,           label: 'Track Delivery', path: '/recipient/deliveries' },
         ];
       case 'PHARMACY':
         return [

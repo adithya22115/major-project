@@ -1,5 +1,6 @@
 package com.medicycle.service;
 
+import com.medicycle.dto.request.DeliveryLocationUpdateRequest;
 import com.medicycle.dto.request.DeliveryStatusUpdateRequest;
 import com.medicycle.dto.response.DeliveryResponse;
 import com.medicycle.entity.Delivery;
@@ -9,6 +10,7 @@ import com.medicycle.enums.DeliveryStatus;
 import com.medicycle.enums.DeliveryType;
 import com.medicycle.enums.RoleType;
 import com.medicycle.repository.DeliveryRepository;
+import com.medicycle.repository.DeliveryLocationRepository;
 import com.medicycle.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,16 +31,21 @@ class DeliveryServiceTest {
     @Mock
     private DeliveryRepository deliveryRepository;
     @Mock
+    private DeliveryLocationRepository deliveryLocationRepository;
+    @Mock
     private UserRepository userRepository;
     @Mock
     private NotificationService notificationService;
+    @Mock
+    private AuditService auditService;
 
     private DeliveryService deliveryService;
     private User partner;
 
     @BeforeEach
     void setUp() {
-        deliveryService = new DeliveryService(deliveryRepository, userRepository, notificationService);
+        deliveryService = new DeliveryService(
+                deliveryRepository, deliveryLocationRepository, userRepository, notificationService, auditService);
         partner = User.builder()
                 .id(10L)
                 .role(Role.builder().roleName(RoleType.PHARMACY).build())
@@ -163,5 +170,54 @@ class DeliveryServiceTest {
                 eq(partner), eq("Delivery available"), anyString(), eq("DELIVERY_AVAILABLE"), any());
         verify(notificationService, never()).createNotificationIfAbsentRecently(
                 eq(unverified), anyString(), anyString(), anyString(), any());
+    }
+
+    @Test
+    void updateLocation_persistsLocationForAssignedPartner() {
+        Delivery delivery = Delivery.builder()
+                .id(1L)
+                .status(DeliveryStatus.ASSIGNED)
+                .assignedPartner(partner)
+                .deliveryType(DeliveryType.DONOR_TO_PHARMACY)
+                .pickupAddress("Pickup")
+                .destinationAddress("Destination")
+                .build();
+        DeliveryLocationUpdateRequest request = new DeliveryLocationUpdateRequest();
+        request.setLatitude(19.076);
+        request.setLongitude(72.8777);
+        request.setAccuracy(8.0);
+
+        when(userRepository.findById(10L)).thenReturn(Optional.of(partner));
+        when(deliveryRepository.findById(1L)).thenReturn(Optional.of(delivery));
+        when(deliveryLocationRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(deliveryLocationRepository.findByDeliveryIdOrderByCapturedAtDesc(1L)).thenReturn(List.of());
+
+        DeliveryResponse result = deliveryService.updateLocation(1L, 10L, request);
+
+        assertEquals(1L, result.getId());
+        verify(deliveryLocationRepository).save(any());
+        verify(auditService).log(partner, "DELIVERY_LOCATION_UPDATED", "Delivery", 1L);
+    }
+
+    @Test
+    void updateLocation_rejectsCompletedDelivery() {
+        Delivery delivery = Delivery.builder()
+                .id(1L)
+                .status(DeliveryStatus.DELIVERED)
+                .assignedPartner(partner)
+                .deliveryType(DeliveryType.DONOR_TO_PHARMACY)
+                .pickupAddress("Pickup")
+                .destinationAddress("Destination")
+                .build();
+        DeliveryLocationUpdateRequest request = new DeliveryLocationUpdateRequest();
+        request.setLatitude(19.076);
+        request.setLongitude(72.8777);
+
+        when(userRepository.findById(10L)).thenReturn(Optional.of(partner));
+        when(deliveryRepository.findById(1L)).thenReturn(Optional.of(delivery));
+
+        assertThrows(IllegalStateException.class,
+                () -> deliveryService.updateLocation(1L, 10L, request));
+        verifyNoInteractions(deliveryLocationRepository);
     }
 }

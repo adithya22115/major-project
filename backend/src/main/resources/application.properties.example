@@ -74,6 +74,9 @@ medicine.analysis.api.url=${MEDICINE_ANALYSIS_API_URL:https://api.openai.com/v1/
 medicine.analysis.model=${MEDICINE_ANALYSIS_MODEL:gpt-4o-mini}
 medicine.analysis.timeout-seconds=20
 medicine.analysis.max-image-bytes=5242880
+medicine.analysis.enabled=${MEDICINE_OCR_ENABLED:true}
+medicine.analysis.low-confidence-threshold=${MEDICINE_OCR_LOW_CONFIDENCE_THRESHOLD:0.60}
+medicine.analysis.high-confidence-threshold=${MEDICINE_OCR_CONFIDENCE_THRESHOLD:0.85}
 
 springdoc.api-docs.path=/api-docs
 springdoc.swagger-ui.path=/swagger-ui.html

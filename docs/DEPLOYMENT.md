@@ -31,6 +31,10 @@ openssl rand -base64 64
 
 Set `APP_BASE_URL` and `APP_CORS_ALLOWED_ORIGINS` to the real HTTPS origin. Do not use `*` for CORS in production. Configure SMTP if verification, password reset, and appointment email notifications are required.
 
+Set `VITE_GOOGLE_MAPS_API_KEY` to a browser-restricted Google Maps key. Enable Maps JavaScript API, Directions API, and Geocoding API, and restrict the key to the production HTTPS origin. This key is delivered to the browser by design; do not use a server-side unrestricted Maps credential in frontend configuration.
+
+For medicine scanning, configure the optional OpenAI-compatible vision provider with `MEDICINE_ANALYSIS_API_KEY`, `MEDICINE_ANALYSIS_API_URL`, `MEDICINE_ANALYSIS_MODEL`, `MEDICINE_OCR_ENABLED`, `MEDICINE_OCR_LOW_CONFIDENCE_THRESHOLD`, and `MEDICINE_OCR_CONFIDENCE_THRESHOLD`. If the key is blank, scanning returns a controlled manual-entry fallback and donation submission remains available.
+
 ## 3. Start the stack
 
 Build and start all services:
@@ -96,4 +100,5 @@ Do not run `docker compose down -v` during normal maintenance; that removes the 
 - Confirm uploads and database backups can be restored.
 - Monitor `docker compose logs` and disk usage.
 - Replace `spring.jpa.hibernate.ddl-auto=update` with a migration process before frequent production schema changes.
+- The delivery tracking upgrade adds the `delivery_locations` table and contact snapshot columns on `deliveries`; back up the database before deployment and verify the schema update before accepting live deliveries.
 - Rotate the seeded admin password and any exposed development credentials.
