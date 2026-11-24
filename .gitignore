@@ -45,6 +45,7 @@ backend/.mvn/wrapper/maven-wrapper.jar
 backend/src/main/resources/application.properties
 backend/src/main/resources/data.sql
 backend/src/test/resources/application-test.properties
+!backend/src/test/resources/application-test.properties
 
 # === Frontend (Vite / Node) ===
 frontend/node_modules/
