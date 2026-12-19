@@ -16,7 +16,6 @@ import dev.samstevens.totp.time.SystemTimeProvider;
 import dev.samstevens.totp.time.TimeProvider;
 import org.springframework.stereotype.Service;
 
-import java.util.Base64;
 
 import static dev.samstevens.totp.util.Utils.getDataUriForImage;
 

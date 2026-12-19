@@ -4,7 +4,7 @@
 # IT CONTAINS SENSITIVE INFORMATION LIKE DATABASE CREDENTIALS AND JWT SECRETS
 
 spring.application.name=MediCycle
-server.port=8085
+server.port=${PORT:8080}
 
 # === DATABASE CONFIGURATION ===
 # Development: H2 in-memory (uncomment below, comment PostgreSQL block)
@@ -51,8 +51,9 @@ app.admin.phone=${ADMIN_PHONE:0000000000}
 # Comma-separated list of allowed origins (supports wildcards, e.g. http://localhost:*)
 app.cors.allowed-origins=http://localhost:*,http://127.0.0.1:*
 
-# === H2 CONSOLE (dev only) ===
+# === H2 CONSOLE & TESTING ROLE-SWITCH (dev only; keep false in production) ===
 app.security.h2-console-enabled=false
+app.testing.role-switch.enabled=${APP_TESTING_ROLE_SWITCH_ENABLED:false}
 
 # === TOKEN CLEANUP ===
 app.cleanup.token-cron=0 0 3 * * *

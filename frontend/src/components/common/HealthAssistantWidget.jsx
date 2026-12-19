@@ -2,8 +2,9 @@ import React, { useState, useRef, useEffect } from 'react';
 import { 
   X, Send, Bot, User, AlertTriangle, Heart, Thermometer, Stethoscope, 
   Brain, Loader2, ShieldAlert, ArrowDown, Phone, MapPin, Calendar, 
-  ExternalLink, CheckCircle2 
+  ExternalLink, CheckCircle2, Package
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { checkSymptoms } from '../../services/healthAssistantService';
 import { bookDoctorAppointment } from '../../services/doctorAppointmentService';
 
@@ -24,6 +25,7 @@ const ASSISTANT_MEMORY_KEY = 'medicycle-health-assistant-memory';
 const MAX_MEMORY_MESSAGES = 12;
 
 const HealthAssistantWidget = () => {
+  const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
@@ -154,7 +156,7 @@ const HealthAssistantWidget = () => {
         { role: 'user', content: messageText },
         { role: 'assistant', content: response.aiResponse },
       ].slice(-MAX_MEMORY_MESSAGES));
-    } catch (_err) {
+    } catch {
       setMessages(prev => [
         ...prev,
         {
@@ -212,6 +214,25 @@ const HealthAssistantWidget = () => {
     sessionStorage.removeItem(ASSISTANT_MEMORY_KEY);
   };
 
+  const openConsultWithTriage = (assistantMsg) => {
+    const recentSymptoms = messages
+      .filter((m) => m.role === 'user')
+      .slice(-2)
+      .map((m) => m.content)
+      .join('; ');
+    const conds = assistantMsg?.conditions?.length
+      ? `Possible areas: ${assistantMsg.conditions.join(', ')}. `
+      : '';
+    const sev = assistantMsg?.severity ? `AI Triage Severity: ${assistantMsg.severity}. ` : '';
+    const summary = `${sev}${conds}${recentSymptoms ? `Reported symptoms: ${recentSymptoms}` : ''}`.trim();
+    setConsultForm((prev) => ({
+      ...prev,
+      notes: prev.notes?.trim() ? prev.notes : summary,
+    }));
+    setConsultSubmitted(false);
+    setShowConsultModal(true);
+  };
+
   const handleConsultSubmit = async (e) => {
     e.preventDefault();
     if (!consultForm.patientName.trim() || !consultForm.phone.trim()) {
@@ -249,25 +270,25 @@ const HealthAssistantWidget = () => {
             width: isMobile ? 56 : 64,
             height: isMobile ? 56 : 64,
             borderRadius: '50%',
-            background: 'linear-gradient(135deg, #2563eb 0%, #3b82f6 50%, #60a5fa 100%)',
+            background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
             border: 'none',
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            boxShadow: '0 8px 32px rgba(37,99,235,0.4), 0 2px 8px rgba(0,0,0,0.1)',
+            boxShadow: '0 8px 32px rgba(5,150,105,0.35), 0 2px 8px rgba(0,0,0,0.1)',
             animation: pulseAnimation ? 'fabPulse 2s ease-in-out infinite' : 'none',
           }}
           onMouseEnter={e => {
             if (!isMobile) {
               e.currentTarget.style.transform = 'scale(1.08)';
-              e.currentTarget.style.boxShadow = '0 12px 40px rgba(37,99,235,0.5), 0 4px 12px rgba(0,0,0,0.15)';;
+              e.currentTarget.style.boxShadow = '0 12px 40px rgba(5,150,105,0.45), 0 4px 12px rgba(0,0,0,0.15)';
             }
           }}
           onMouseLeave={e => {
             if (!isMobile) {
               e.currentTarget.style.transform = 'scale(1)';
-              e.currentTarget.style.boxShadow = '0 8px 32px rgba(37,99,235,0.4), 0 2px 8px rgba(0,0,0,0.1)';;
+              e.currentTarget.style.boxShadow = '0 8px 32px rgba(5,150,105,0.35), 0 2px 8px rgba(0,0,0,0.1)';
             }
           }}
           aria-label="Open AI Health Assistant"
@@ -330,7 +351,7 @@ const HealthAssistantWidget = () => {
         >
           {/* Header */}
           <div style={{
-            background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)',
+            background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
             padding: isMobile ? '12px 16px' : '16px 20px',
             display: 'flex',
             alignItems: 'center',
@@ -436,7 +457,7 @@ const HealthAssistantWidget = () => {
                     width: 36,
                     height: 36,
                     borderRadius: 10,
-                    background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+                    background: 'linear-gradient(135deg, #059669, #047857)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -793,7 +814,7 @@ const HealthAssistantWidget = () => {
                       }}>
                         {/* Action 1: Book Consultation Modal */}
                         <button
-                          onClick={() => setShowConsultModal(true)}
+                          onClick={() => openConsultWithTriage(msg)}
                           style={{
                             display: 'flex',
                             alignItems: 'center',
@@ -801,13 +822,13 @@ const HealthAssistantWidget = () => {
                             gap: 6,
                             padding: '9px 12px',
                             borderRadius: 10,
-                            background: 'linear-gradient(135deg, #4f46e5, #6366f1)',
+                            background: 'linear-gradient(135deg, #059669, #047857)',
                             color: 'white',
                             border: 'none',
                             fontSize: 12,
                             fontWeight: 600,
                             cursor: 'pointer',
-                            boxShadow: '0 2px 6px rgba(79,70,229,0.25)',
+                            boxShadow: '0 2px 6px rgba(5,150,105,0.25)',
                             transition: 'transform 0.2s',
                             minHeight: 38,
                           }}
@@ -817,6 +838,34 @@ const HealthAssistantWidget = () => {
                           <Calendar size={14} />
                           <span>Book Doctor</span>
                         </button>
+
+                        {!msg.seekDoctor && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsOpen(false);
+                              navigate('/recipient/medicines');
+                            }}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: 6,
+                              padding: '9px 12px',
+                              borderRadius: 10,
+                              background: '#ecfdf5',
+                              color: '#047857',
+                              border: '1px solid #a7f3d0',
+                              fontSize: 12,
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              minHeight: 38,
+                            }}
+                          >
+                            <Package size={14} />
+                            <span>Browse Pool</span>
+                          </button>
+                        )}
 
                         {/* Action 2: Find Nearby Hospitals */}
                         <a
@@ -1029,7 +1078,7 @@ const HealthAssistantWidget = () => {
                 borderRadius: 12,
                 border: 'none',
                 background: input.trim() && !loading
-                  ? 'linear-gradient(135deg, #6366f1, #8b5cf6)'
+                  ? 'linear-gradient(135deg, #059669, #047857)'
                   : '#e2e8f0',
                 cursor: input.trim() && !loading ? 'pointer' : 'not-allowed',
                 display: 'flex',

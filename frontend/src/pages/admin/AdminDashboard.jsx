@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { askAdminQuery, getDemandForecast, getOverview } from '../../services/adminService';
+import { getDemandForecast, getOverview } from '../../services/adminService';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import { toast } from 'react-hot-toast';
 import {
@@ -9,6 +9,80 @@ import {
   AlertTriangle, Clock, CheckCircle, XCircle, User, Heart,
   Stethoscope, Building2, BadgeCheck, Search
 } from 'lucide-react';
+
+const INSIGHT_OPTIONS = [
+  ['totalUsers', 'Total users'],
+  ['donors', 'Total donors'],
+  ['recipients', 'Total recipients'],
+  ['pharmacies', 'Total pharmacies'],
+  ['verifiedPharmacies', 'Verified pharmacies'],
+  ['pendingDonations', 'Pending donations'],
+  ['approvedDonations', 'Approved donations'],
+  ['rejectedDonations', 'Rejected donations'],
+  ['pendingRequests', 'Pending requests'],
+  ['completedRequests', 'Completed requests'],
+  ['medicines', 'Medicine catalog size'],
+  ['donatedQuantity', 'Total quantity donated'],
+  ['donationApprovalRate', 'Donation approval rate'],
+  ['requestCompletionRate', 'Request completion rate'],
+  ['averageDonationQuantity', 'Average quantity per donation'],
+  ['topDonationCity', 'City with the most donations'],
+  ['mostDonatedMedicine', 'Most donated medicine'],
+  ['mostRequestedMedicine', 'Most requested medicine'],
+];
+
+const calculateInsight = (data, key) => {
+  const count = (value) => Number(value || 0);
+  const rate = (part, total) => `${total ? ((part / total) * 100).toFixed(1) : '0.0'}%`;
+  const topByName = (items = [], nameKey, quantityKey) => {
+    const totals = items.reduce((result, item) => {
+      const name = item[nameKey] || 'Unknown';
+      const entry = result.get(name) || { count: 0, quantity: 0 };
+      entry.count += 1;
+      entry.quantity += count(item[quantityKey]);
+      result.set(name, entry);
+      return result;
+    }, new Map());
+    return [...totals.entries()].sort((a, b) => b[1].count - a[1].count)[0];
+  };
+
+  const metrics = {
+    totalUsers: { value: count(data.totalUsers), detail: 'Registered platform accounts' },
+    donors: { value: count(data.totalDonors), detail: 'Donor accounts' },
+    recipients: { value: count(data.totalRecipients), detail: 'Recipient accounts' },
+    pharmacies: { value: count(data.totalPharmacies), detail: `${count(data.verifiedPharmacies)} verified` },
+    verifiedPharmacies: { value: count(data.verifiedPharmacies), detail: 'Approved pharmacy accounts' },
+    pendingDonations: { value: count(data.pendingDonations), detail: 'Donations awaiting pharmacy review' },
+    approvedDonations: { value: count(data.approvedDonations), detail: 'Approved donations' },
+    rejectedDonations: { value: count(data.rejectedDonations), detail: 'Rejected donations' },
+    pendingRequests: { value: count(data.pendingRequests), detail: 'Medicine requests awaiting review' },
+    completedRequests: { value: count(data.completedRequests), detail: 'Completed medicine requests' },
+    medicines: { value: count(data.totalMedicines), detail: 'Entries in the medicine catalog' },
+    donatedQuantity: { value: count(data.totalDonationQuantity), detail: 'Total units listed in donations' },
+    donationApprovalRate: { value: rate(count(data.approvedDonations), count(data.totalDonations)), detail: `${count(data.approvedDonations)} of ${count(data.totalDonations)} donations approved` },
+    requestCompletionRate: { value: rate(count(data.completedRequests), count(data.totalRequests)), detail: `${count(data.completedRequests)} of ${count(data.totalRequests)} requests completed` },
+    averageDonationQuantity: {
+      value: data.totalDonations ? (count(data.totalDonationQuantity) / count(data.totalDonations)).toFixed(1) : '0.0',
+      detail: 'Average units per donation record',
+    },
+  };
+
+  if (key === 'topDonationCity') {
+    const city = [...(data.cityStats || [])].sort((a, b) => count(b.donationCount) - count(a.donationCount))[0];
+    return city
+      ? { value: city.city, detail: `${count(city.donationCount)} donations${city.state ? ` · ${city.state}` : ''}` }
+      : { value: 'No data', detail: 'No donation city data available' };
+  }
+  if (key === 'mostDonatedMedicine') {
+    const top = topByName(data.allDonations, 'medicineName', 'quantity');
+    return top ? { value: top[0], detail: `${top[1].count} donation records · ${top[1].quantity} units` } : { value: 'No data', detail: 'No donation records available' };
+  }
+  if (key === 'mostRequestedMedicine') {
+    const top = topByName(data.allRequests, 'medicineName', 'requestedQuantity');
+    return top ? { value: top[0], detail: `${top[1].count} requests · ${top[1].quantity} units requested` } : { value: 'No data', detail: 'No request records available' };
+  }
+  return metrics[key] || null;
+};
 
 const AdminDashboard = () => {
   const [loading, setLoading] = useState(true);
@@ -20,10 +94,8 @@ const AdminDashboard = () => {
   const [userRoleFilter, setUserRoleFilter] = useState('');
   const [donationStatusFilter, setDonationStatusFilter] = useState('');
   const [requestStatusFilter, setRequestStatusFilter] = useState('');
-  const [adminQuery, setAdminQuery] = useState('');
-  const [queryResult, setQueryResult] = useState(null);
-  const [queryLoading, setQueryLoading] = useState(false);
-  const [queryError, setQueryError] = useState('');
+  const [selectedInsight, setSelectedInsight] = useState('');
+  const [calculatedInsightKey, setCalculatedInsightKey] = useState('');
   const [forecast, setForecast] = useState(null);
 
   useEffect(() => {
@@ -31,7 +103,7 @@ const AdminDashboard = () => {
       try {
         const result = await getOverview(cityFilter || undefined);
         setData(result);
-      } catch (_err) {
+      } catch {
         toast.error('Failed to load admin overview');
       } finally {
         setLoading(false);
@@ -40,31 +112,19 @@ const AdminDashboard = () => {
     fetchOverview();
   }, [cityFilter]);
 
-  const runAdminQuery = async (e) => {
-    e.preventDefault();
-    if (!adminQuery.trim()) return;
-    setQueryLoading(true);
-    setQueryError('');
-    try {
-      setQueryResult(await askAdminQuery(adminQuery));
-    } catch (_err) {
-      setQueryError(_err.response?.data?.message || 'The assistant is unavailable. Make sure the backend is running and try again.');
-      toast.error('Could not run the admin query');
-    } finally {
-      setQueryLoading(false);
-    }
-  };
-
   const loadForecast = async () => {
     try {
       setForecast(await getDemandForecast(6, cityFilter || undefined));
-    } catch (_err) {
+    } catch {
       toast.error('Could not load demand forecast');
     }
   };
 
   if (loading) return <LoadingSpinner />;
   if (!data) return <div className="text-center text-muted py-12">No data available</div>;
+
+  const calculatedInsight = calculatedInsightKey ? calculateInsight(data, calculatedInsightKey) : null;
+  const calculatedInsightLabel = INSIGHT_OPTIONS.find(([key]) => key === calculatedInsightKey)?.[1];
 
   const tabs = [
     { key: 'overview', label: 'Overview', icon: Activity },
@@ -130,34 +190,45 @@ const AdminDashboard = () => {
           <p className="text-muted mt-1">Complete visibility into the entire platform.</p>
         </div>
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-          <form onSubmit={runAdminQuery} className="bg-surface border border-theme rounded-xl p-4 sm:p-5 min-w-0">
-            <h2 className="font-semibold text-primary">Admin query assistant</h2>
-            <p className="text-xs text-muted mt-1">Try: “show pending donations” or “show completed requests”.</p>
-            <div className="flex flex-col sm:flex-row gap-2 mt-3">
-              <input value={adminQuery} onChange={e => setAdminQuery(e.target.value)} className="min-w-0 flex-1 rounded-lg bg-surface2 border border-theme text-primary p-2.5" placeholder="Ask about the current overview..." aria-label="Admin query" />
-              <button type="submit" disabled={queryLoading || !adminQuery.trim()} className="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-blue-600 text-white disabled:opacity-50 disabled:cursor-not-allowed">
-                {queryLoading ? 'Asking...' : 'Ask'}
+          <div className="bg-surface border border-theme rounded-xl p-4 sm:p-5 min-w-0">
+            <h2 className="font-semibold text-primary">Platform insights</h2>
+            <p className="text-xs text-muted mt-1">Choose a metric to calculate from the current platform data.</p>
+            <div className="flex flex-col sm:flex-row gap-2 mt-4">
+              <select
+                value={selectedInsight}
+                onChange={(event) => {
+                  setSelectedInsight(event.target.value);
+                  setCalculatedInsightKey('');
+                }}
+                className="min-w-0 flex-1 rounded-lg bg-surface2 border border-theme text-primary p-2.5 focus:outline-none focus:border-emerald-600"
+                aria-label="Choose a platform insight"
+              >
+                <option value="" disabled>Select an insight</option>
+                {INSIGHT_OPTIONS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+              <button
+                type="button"
+                onClick={() => setCalculatedInsightKey(selectedInsight)}
+                disabled={!selectedInsight}
+                className="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                Calculate
               </button>
             </div>
-            {queryError && <p className="text-xs text-red-400 mt-3" role="alert">{queryError}</p>}
-            {queryResult && <div className="text-xs text-muted mt-3 space-y-2">
-              <p>{queryResult.interpretation}</p>
-              <p className="text-primary">{queryResult.donations?.length || 0} donations · {queryResult.requests?.length || 0} requests · {queryResult.medicines?.length || 0} medicines</p>
-              {(queryResult.donations?.length > 0 || queryResult.requests?.length > 0 || queryResult.medicines?.length > 0) && (
-                <div className="max-h-32 overflow-y-auto rounded-lg border border-theme bg-surface2/40 p-2 space-y-1">
-                  {queryResult.donations?.slice(0, 5).map(item => <div key={`d-${item.id}`}>{item.medicineName} — donation ({item.status})</div>)}
-                  {queryResult.requests?.slice(0, 5).map(item => <div key={`r-${item.id}`}>{item.medicineName} — request ({item.status})</div>)}
-                  {queryResult.medicines?.slice(0, 5).map(item => <div key={`m-${item.id}`}>{item.medicineName} — medicine</div>)}
-                </div>
-              )}
-            </div>}
-          </form>
+            {calculatedInsight && (
+              <div className="mt-4 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3">
+                <p className="text-xs text-muted">{calculatedInsightLabel}</p>
+                <p className="mt-1 text-2xl font-bold text-primary tabular-nums">{calculatedInsight.value}</p>
+                <p className="mt-1 text-xs text-muted">{calculatedInsight.detail}</p>
+              </div>
+            )}
+          </div>
           <div className="bg-surface border border-theme rounded-xl p-4 sm:p-5 min-w-0">
             <div className="flex items-center justify-between">
               <div><h2 className="font-semibold text-primary">Demand forecast</h2><p className="text-xs text-muted mt-1">Recent request history, projected one month ahead.</p></div>
-              <button onClick={loadForecast} className="px-3 py-2 rounded-lg border border-blue-500 text-blue-400 text-sm">Load</button>
+              <button onClick={loadForecast} className="px-3 py-2 rounded-lg border border-emerald-600 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 text-sm font-medium transition-colors">Load</button>
             </div>
-            {forecast && <div className="mt-3 space-y-1 text-xs text-muted">{forecast.forecasts?.slice(0, 5).map(item => <div key={item.medicineId} className="flex justify-between"><span>{item.medicineName}</span><span className="text-primary">{item.projectedNextMonthDemand} projected</span></div>)}</div>}
+            {forecast && <div className="mt-3 space-y-1.5 text-xs text-muted">{forecast.forecasts?.slice(0, 5).map(item => <div key={item.medicineId} className="flex justify-between"><span>{item.medicineName}</span><span className="text-primary font-mono tabular-nums">{item.projectedNextMonthDemand} projected</span></div>)}</div>}
           </div>
         </div>
         <div className="flex gap-2">

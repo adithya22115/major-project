@@ -16,6 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
+import org.springframework.web.util.UriComponentsBuilder;
 import reactor.netty.http.client.HttpClient;
 
 import java.io.IOException;
@@ -66,9 +68,9 @@ public class MedicineImageAnalysisService {
             @Value("${medicine.analysis.low-confidence-threshold:0.60}") double lowConfidenceThreshold,
             @Value("${medicine.analysis.high-confidence-threshold:0.85}") double highConfidenceThreshold,
             ObjectMapper objectMapper) {
-        this.apiKey = apiKey;
-        this.apiUrl = apiUrl;
-        this.model = model;
+        this.apiKey = sanitizeConfigValue(apiKey);
+        this.apiUrl = sanitizeConfigValue(apiUrl);
+        this.model = sanitizeConfigValue(model);
         this.maxTokens = maxTokens;
         this.timeoutSeconds = timeoutSeconds;
         this.maxImageSize = maxImageSize;
@@ -101,6 +103,10 @@ public class MedicineImageAnalysisService {
         } else {
             try {
                 response = parse(callVision(image), suppliedName, suppliedDosage);
+            } catch (WebClientResponseException ex) {
+                log.warn("Medicine image analysis failed ({} {}): {}", ex.getStatusCode().value(), ex.getStatusText(), ex.getResponseBodyAsString());
+                warnings.add("AI image analysis could not be completed; please verify the label manually.");
+                response = fallback(suppliedName, suppliedDosage, warnings);
             } catch (Exception ex) {
                 log.warn("Medicine image analysis failed: {}", ex.getMessage());
                 warnings.add("AI image analysis could not be completed; please verify the label manually.");
@@ -110,10 +116,19 @@ public class MedicineImageAnalysisService {
         return applySafetyDecision(addComparisons(response, suppliedName, suppliedDosage));
     }
 
+    private boolean isNativeGeminiProvider() {
+        if (apiUrl == null) return false;
+        String lower = apiUrl.toLowerCase(Locale.ROOT);
+        return lower.contains("generativelanguage.googleapis.com") && !lower.contains("/openai/");
+    }
+
     private String callVision(MultipartFile image) throws Exception {
         String mediaType = image.getContentType().toLowerCase(Locale.ROOT);
-        String dataUri = "data:" + mediaType + ";base64," +
-                java.util.Base64.getEncoder().encodeToString(image.getBytes());
+        String base64 = java.util.Base64.getEncoder().encodeToString(image.getBytes());
+        if (isNativeGeminiProvider()) {
+            return callGeminiVision(mediaType, base64);
+        }
+        String dataUri = "data:" + mediaType + ";base64," + base64;
         ObjectNode root = objectMapper.createObjectNode();
         root.put("model", model);
         root.put("max_tokens", maxTokens);
@@ -132,10 +147,65 @@ public class MedicineImageAnalysisService {
         return body;
     }
 
+    private String callGeminiVision(String mediaType, String base64) throws Exception {
+        ObjectNode root = objectMapper.createObjectNode();
+        ArrayNode contents = root.putArray("contents");
+        ObjectNode content = contents.addObject();
+        content.put("role", "user");
+        ArrayNode parts = content.putArray("parts");
+        parts.addObject().put("text", PROMPT + "\nAnalyze this medicine image.");
+        ObjectNode inlineData = parts.addObject().putObject("inlineData");
+        inlineData.put("mimeType", mediaType);
+        inlineData.put("data", base64);
+        ObjectNode generationConfig = root.putObject("generationConfig");
+        generationConfig.put("maxOutputTokens", maxTokens);
+        generationConfig.put("responseMimeType", "application/json");
+
+        String endpoint = apiUrl;
+        if (!endpoint.contains(":generateContent")) {
+            endpoint = endpoint.replaceAll("/+$", "") + "/" + model + ":generateContent";
+        }
+        try {
+            return postGeminiVision(endpoint, root);
+        } catch (WebClientResponseException ex) {
+            if (ex.getStatusCode().value() == 404 && !endpoint.contains("gemini-2.5-flash")) {
+                log.warn("Gemini vision model '{}' returned 404; retrying with gemini-2.5-flash", model);
+                String fallbackEndpoint = apiUrl.replaceAll("/+$", "").replaceAll("/[^/]+:generateContent$", "")
+                        + "/gemini-2.5-flash:generateContent";
+                return postGeminiVision(fallbackEndpoint, root);
+            }
+            throw ex;
+        }
+    }
+
+    private String postGeminiVision(String endpoint, ObjectNode root) throws Exception {
+        String requestUri = UriComponentsBuilder.fromUriString(endpoint)
+                .queryParam("key", apiKey)
+                .build()
+                .toUriString();
+
+        String body = webClient.post().uri(requestUri)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(objectMapper.writeValueAsString(root))
+                .retrieve()
+                .bodyToMono(String.class)
+                .timeout(Duration.ofSeconds(timeoutSeconds))
+                .block();
+        if (!StringUtils.hasText(body)) throw new IOException("Empty Gemini vision response");
+        return body;
+    }
+
     private ImageVerificationResponse parse(String body, String suppliedName, String suppliedDosage) throws IOException {
-        JsonNode choices = objectMapper.readTree(body).path("choices");
-        if (!choices.isArray() || choices.isEmpty()) throw new IOException("Invalid vision response");
-        String text = choices.get(0).path("message").path("content").asText("");
+        JsonNode root = objectMapper.readTree(body);
+        String text;
+        if (root.has("candidates")) {
+            text = root.path("candidates").path(0).path("content").path("parts").path(0).path("text").asText("");
+        } else {
+            JsonNode choices = root.path("choices");
+            if (!choices.isArray() || choices.isEmpty()) throw new IOException("Invalid vision response");
+            text = choices.get(0).path("message").path("content").asText("");
+        }
+        if (!StringUtils.hasText(text)) throw new IOException("Empty vision text response");
         JsonNode json = objectMapper.readTree(stripCodeFence(text));
         Map<String, ImageFieldConfidence> fieldConfidence = new LinkedHashMap<>();
         ImageFieldConfidence medicineNameField = readField(json, "medicineName");
@@ -240,6 +310,16 @@ public class MedicineImageAnalysisService {
         } catch (IOException ex) {
             throw new IllegalArgumentException("Unable to read the uploaded image.");
         }
+    }
+
+    private static String sanitizeConfigValue(String value) {
+        if (value == null) return "";
+        String trimmed = value.trim();
+        if ((trimmed.startsWith("\"") && trimmed.endsWith("\""))
+                || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
+            trimmed = trimmed.substring(1, trimmed.length() - 1).trim();
+        }
+        return trimmed;
     }
 
     private String stripCodeFence(String text) { return text.replaceFirst("^```json\\s*", "").replaceFirst("```\\s*$", "").trim(); }

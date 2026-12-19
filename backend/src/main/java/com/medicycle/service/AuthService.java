@@ -1,6 +1,5 @@
 package com.medicycle.service;
 
-import com.medicycle.dto.request.GuestRegisterRequest;
 import com.medicycle.dto.request.DeliveryPartnerRegistrationRequest;
 import com.medicycle.dto.request.LoginRequest;
 import com.medicycle.dto.request.RegisterRequest;
@@ -45,7 +44,6 @@ import javax.naming.NamingException;
 import java.time.LocalDateTime;
 import java.util.Hashtable;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -70,6 +68,83 @@ public class AuthService {
     private final PasswordValidator passwordValidator;
     private final RateLimiterService rateLimiterService;
     private final LoginAttemptService loginAttemptService;
+
+    @Value("${app.testing.role-switch.enabled:false}")
+    private boolean roleSwitchTestingEnabled;
+
+    public boolean isRoleSwitchTestingEnabled() {
+        return roleSwitchTestingEnabled;
+    }
+
+    @Transactional
+    public AuthResponse switchTestingRole(RoleType targetRole, Boolean verifiedOverride, UserPrincipal caller) {
+        if (!roleSwitchTestingEnabled) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Role-switch testing mode is disabled");
+        }
+        if (caller == null || caller.getUser() == null) {
+            throw new org.springframework.security.access.AccessDeniedException("Authentication required");
+        }
+
+        boolean effectiveVerified = switch (targetRole) {
+            case DONOR, RECIPIENT, ADMIN -> true;
+            case PHARMACY, DOCTOR, DELIVERY_PARTNER -> verifiedOverride == null || verifiedOverride;
+        };
+
+        Role role = roleRepository.findByRoleName(targetRole)
+                .orElseThrow(() -> new ResourceNotFoundException("Role not found: " + targetRole));
+
+        String stateTag = effectiveVerified ? "verified" : "pending";
+        String sandboxEmail = "testing." + targetRole.name().toLowerCase() + "." + stateTag + "@medicycle.local";
+        String displayName = "Test " + targetRole.name().replace('_', ' ')
+                + (effectiveVerified ? "" : " (Pending)");
+
+        User sandboxUser = userRepository.findByEmailIgnoreCase(sandboxEmail).orElseGet(() -> User.builder()
+                .name(displayName)
+                .email(sandboxEmail)
+                .phone("9000000000")
+                .password(passwordEncoder.encode(UUID.randomUUID().toString()))
+                .role(role)
+                .address("120 Civic Health Plaza")
+                .city("Mumbai")
+                .state("Maharashtra")
+                .pincode("400001")
+                .latitude(19.0760)
+                .longitude(72.8777)
+                .isVerified(effectiveVerified)
+                .failedLoginAttempts(0)
+                .build());
+
+        sandboxUser.setRole(role);
+        sandboxUser.setVerified(effectiveVerified);
+        sandboxUser.setName(displayName);
+        sandboxUser = userRepository.save(sandboxUser);
+
+        UserPrincipal principal = new UserPrincipal(sandboxUser);
+        String accessToken = jwtService.generateToken(principal, jwtService.getDefaultExpiration());
+        String refreshToken = jwtService.generateRefreshToken(principal);
+
+        refreshTokenRepository.revokeAllByUser(sandboxUser, LocalDateTime.now());
+        saveRefreshToken(sandboxUser, refreshToken);
+
+        auditService.log(caller.getUser(), "TESTING_ROLE_SWITCH:" + targetRole.name(), "User", sandboxUser.getId());
+
+        return AuthResponse.builder()
+                .token(accessToken)
+                .refreshToken(refreshToken)
+                .userId(sandboxUser.getId())
+                .name(sandboxUser.getName())
+                .email(sandboxUser.getEmail())
+                .role(sandboxUser.getRole().getRoleName())
+                .city(sandboxUser.getCity())
+                .state(sandboxUser.getState())
+                .pincode(sandboxUser.getPincode())
+                .latitude(sandboxUser.getLatitude())
+                .longitude(sandboxUser.getLongitude())
+                .verified(sandboxUser.isVerified())
+                .twoFactorRequired(false)
+                .build();
+    }
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
@@ -458,74 +533,6 @@ public class AuthService {
 
         auditService.log(user, "PASSWORD_RESET_COMPLETED", "User", user.getId());
         log.info("Password reset completed for user: {} ({})", user.getName(), user.getEmail());
-    }
-
-    @Transactional
-    public AuthResponse guestRegister(GuestRegisterRequest request) {
-        if (request.getRole() != RoleType.DONOR && request.getRole() != RoleType.RECIPIENT) {
-            throw new IllegalArgumentException("Guest registration only available for DONOR or RECIPIENT");
-        }
-
-        String guestEmail = request.getRole().name().toLowerCase() + "-" + UUID.randomUUID().toString().substring(0, 8)
-                + "@guest.medicycle";
-        String randomPassword = UUID.randomUUID().toString();
-
-        Role role = roleRepository.findByRoleName(request.getRole())
-                .orElseThrow(() -> new ResourceNotFoundException("Role not found: " + request.getRole()));
-
-        String city = request.getCity();
-        String state = request.getState();
-
-        if (request.getPincode() != null && !request.getPincode().isBlank()) {
-            try {
-                Map<String, Object> location = pincodeLookupService.lookup(request.getPincode());
-                if (location.get("city") != null)
-                    city = (String) location.get("city");
-                if (location.get("state") != null)
-                    state = (String) location.get("state");
-            } catch (Exception e) {
-                log.warn("Pincode lookup failed for: {}", request.getPincode());
-            }
-        }
-
-        User user = User.builder()
-                .name(request.getName())
-                .email(guestEmail)
-                .phone(request.getPhone())
-                .password(passwordEncoder.encode(randomPassword))
-                .role(role)
-                .city(city)
-                .state(state)
-                .pincode(request.getPincode())
-                .latitude(request.getLatitude())
-                .longitude(request.getLongitude())
-                .isVerified(true)
-                .failedLoginAttempts(0)
-                .build();
-
-        user = userRepository.save(user);
-        auditService.log(user, "GUEST_REGISTERED", "User", user.getId());
-
-        UserPrincipal principal = new UserPrincipal(user);
-        String accessToken = jwtService.generateToken(principal);
-        String refreshToken = jwtService.generateRefreshToken(principal);
-        saveRefreshToken(user, refreshToken);
-
-        return AuthResponse.builder()
-                .token(accessToken)
-                .refreshToken(refreshToken)
-                .userId(user.getId())
-                .name(user.getName())
-                .email(user.getEmail())
-                .role(user.getRole().getRoleName())
-                .city(user.getCity())
-                .state(user.getState())
-                .pincode(user.getPincode())
-                .latitude(user.getLatitude())
-                .longitude(user.getLongitude())
-                .verified(user.isVerified())
-                .twoFactorRequired(false)
-                .build();
     }
 
     private void savePasswordHistory(User user, String encodedPassword) {

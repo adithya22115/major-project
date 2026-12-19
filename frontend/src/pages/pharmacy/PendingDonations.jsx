@@ -8,7 +8,7 @@ import StatusBadge from '../../components/common/StatusBadge';
 import { toast } from 'react-hot-toast';
 import {
   ShieldCheck, Check, X, AlertTriangle, Image as ImageIcon, ZoomIn,
-  Package, User, Calendar, Hash, FileText, Pill, Clock, QrCode,
+  User, Calendar, Hash, FileText, Pill, Clock, QrCode,
   Download, ArrowLeft, ExternalLink, MapPin
 } from 'lucide-react';
 import { createDonationQr } from '../../services/donationQrService';
@@ -145,7 +145,7 @@ const PendingDonations = () => {
           handleSelectDonation(list[0]);
         }
       }
-    } catch (_err) {
+    } catch {
       toast.error('Failed to load donations');
       setAllDonations([]);
     } finally {

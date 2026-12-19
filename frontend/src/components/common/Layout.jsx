@@ -5,6 +5,7 @@ import Sidebar from './Sidebar';
 import ThemeToggle from './ThemeToggle';
 import { useAuth } from '../../context/AuthContext';
 import { Menu, Bell } from 'lucide-react';
+import WorkAssistantWidget from './WorkAssistantWidget';
 
 const Layout = () => {
   const { user } = useAuth();
@@ -29,8 +30,6 @@ const Layout = () => {
     return 'MediCycle';
   };
 
-  const isGuest = user?.isGuest;
-
   return (
     <div className="min-h-screen bg-page flex transition-colors duration-200">
       <Toaster
@@ -51,7 +50,7 @@ const Layout = () => {
       <div className="flex-1 md:ml-64 flex flex-col min-h-screen transition-all duration-300">
 
         {/* Top Header */}
-        <header className="h-16 bg-surface border-b border-theme flex items-center justify-between px-4 sm:px-6 z-30 sticky top-0 shadow-sm">
+        <header className="h-16 bg-surface border-b border-theme flex items-center justify-between px-4 sm:px-6 z-30 sticky top-0">
           <div className="flex items-center gap-4">
             <button
               className="md:hidden p-2 -ml-2 text-muted hover:bg-surface2 rounded-lg"
@@ -59,36 +58,36 @@ const Layout = () => {
             >
               <Menu className="h-6 w-6" />
             </button>
-            <h1 className="text-xl font-semibold text-primary hidden sm:block">
-              {getPageTitle()}
-            </h1>
+            <div className="hidden sm:flex items-center gap-2 text-sm">
+              <span className="text-subtle capitalize">{user?.role?.toLowerCase()?.replaceAll('_', ' ') || 'Workspace'}</span>
+              <span className="text-subtle">/</span>
+              <h1 className="text-base font-semibold font-display text-primary">
+                {getPageTitle()}
+              </h1>
+            </div>
           </div>
 
           <div className="flex items-center gap-3">
             {/* Theme Toggle */}
             <ThemeToggle />
 
-            {/* Notification Bell (not for guests) */}
-            {!isGuest && (
-              <Link
-                to="/notifications"
-                className="p-2 text-muted hover:text-blue-500 hover:bg-surface2 rounded-full transition-colors relative"
-              >
-                <Bell className="h-5 w-5" />
-                <span className="absolute top-1 right-1 h-2 w-2 bg-red-500 rounded-full" />
-              </Link>
-            )}
+            <Link
+              to="/notifications"
+              className="p-2 text-muted hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-surface2 rounded-full transition-colors relative"
+            >
+              <Bell className="h-5 w-5" />
+              <span className="absolute top-1 right-1 h-2 w-2 bg-emerald-600 rounded-full" />
+            </Link>
 
             {/* User Info */}
             <div className="flex items-center gap-3 pl-3 border-l border-theme">
-              <div className="h-8 w-8 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center font-bold text-sm">
+              <div className="h-8 w-8 rounded-full bg-emerald-600/15 text-emerald-700 dark:text-emerald-400 flex items-center justify-center font-bold text-sm">
                 {user?.name?.charAt(0).toUpperCase() || 'U'}
               </div>
               <div className="hidden sm:block">
                 <p className="text-sm font-medium text-primary">{user?.name || 'User'}</p>
                 <p className="text-xs text-muted capitalize">
-                  {user?.role?.toLowerCase()}
-                  {isGuest && ' (Guest)'}
+                  {user?.role?.toLowerCase()?.replaceAll('_', ' ')}
                 </p>
               </div>
             </div>
@@ -97,7 +96,7 @@ const Layout = () => {
 
         {/* Main Content Area */}
         <main className="flex-1 p-4 pb-28 sm:p-6 sm:pb-28 lg:p-8 lg:pb-32 overflow-x-hidden bg-page">
-          <div className="max-w-7xl mx-auto w-full">
+          <div className="max-w-[1440px] mx-auto w-full">
             <Outlet />
           </div>
         </main>
@@ -110,6 +109,7 @@ const Layout = () => {
           onClick={() => setMobileMenuOpen(false)}
         />
       )}
+      {user && <WorkAssistantWidget />}
     </div>
   );
 };

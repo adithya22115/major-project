@@ -78,4 +78,27 @@ class MedicineImageAnalysisServiceTest {
         assertThrows(IllegalArgumentException.class,
                 () -> limited.analyze(image, new ImageVerificationRequest()));
     }
+
+    @Test
+    void parsesGeminiCandidatesPayloadCleanly() throws Exception {
+        String geminiPayload = """
+                {
+                  "candidates": [{
+                    "content": {
+                      "parts": [{
+                        "text": "{\\"packagingAvailable\\": true, \\"overallConfidence\\": 0.94, \\"medicineName\\": {\\"value\\": \\"Paracetamol\\", \\"confidence\\": 0.96}, \\"dosage\\": {\\"value\\": \\"500mg\\", \\"confidence\\": 0.92}, \\"quantity\\": {\\"value\\": \\"10\\", \\"confidence\\": 0.90}, \\"expiryDate\\": {\\"value\\": \\"2028-06\\", \\"confidence\\": 0.91}}"
+                      }]
+                    }
+                  }]
+                }
+                """;
+        var method = MedicineImageAnalysisService.class.getDeclaredMethod("parse", String.class, String.class, String.class);
+        method.setAccessible(true);
+        ImageVerificationResponse result = (ImageVerificationResponse) method.invoke(service, geminiPayload, null, null);
+        assertTrue(result.isAnalysisAvailable());
+        assertEquals("Paracetamol", result.getMedicineName());
+        assertEquals("500mg", result.getDosage());
+        assertEquals(10, result.getQuantity());
+        assertEquals("2028-06-01", result.getExpiryDate());
+    }
 }

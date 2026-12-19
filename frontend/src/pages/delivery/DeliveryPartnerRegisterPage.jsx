@@ -111,7 +111,7 @@ const DeliveryPartnerRegisterPage = () => {
             <div className="pt-4 border-t border-theme text-center space-y-2">
               <p className="text-sm text-muted">
                 Already registered as a delivery partner?{' '}
-                <Link to="/login?tab=delivery" className="font-semibold text-cyan-400 hover:text-cyan-300">
+                <Link to="/delivery/login" className="font-semibold text-cyan-400 hover:text-cyan-300">
                   Sign in here
                 </Link>
               </p>

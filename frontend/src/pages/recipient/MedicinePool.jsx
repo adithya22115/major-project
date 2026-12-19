@@ -39,7 +39,7 @@ const MedicinePool = () => {
         setLoading(true);
         const data = await getAvailableDonations();
         if (!cancelled) setDonations(data);
-      } catch (_err) {
+      } catch {
         if (!cancelled) toast.error('Failed to load medicine pool');
       } finally {
         if (!cancelled) setLoading(false);
@@ -70,7 +70,7 @@ const MedicinePool = () => {
           setNearestData(result);
         }
       }
-    } catch (_err) {
+    } catch {
       if (!controller.signal.aborted) setNearestData(null);
     } finally {
       if (!controller.signal.aborted) setLocationLoading(false);

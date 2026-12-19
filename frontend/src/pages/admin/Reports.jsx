@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { getOverview } from '../../services/adminService';
+import { getOverview, getDemandForecast } from '../../services/adminService';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import { toast } from 'react-hot-toast';
 import {
@@ -278,6 +278,7 @@ const CHART_PANELS = [
   { key: 'cityActivity', label: 'City Activity', icon: MapPin },
   { key: 'medicineCategory', label: 'Medicine Categories', icon: Pill },
   { key: 'platformSummary', label: 'Platform Summary', icon: TrendingUp },
+  { key: 'demandForecast', label: 'AI Demand Forecast', icon: TrendingUp },
 ];
 
 /* ================================================================
@@ -287,6 +288,7 @@ const CHART_PANELS = [
 const Reports = () => {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
+  const [forecast, setForecast] = useState(null);
   const [visiblePanels, setVisiblePanels] = useState(
     CHART_PANELS.reduce((acc, p) => ({ ...acc, [p.key]: true }), {})
   );
@@ -295,9 +297,13 @@ const Reports = () => {
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const result = await getOverview();
+      const [result, forecastData] = await Promise.all([
+        getOverview(),
+        getDemandForecast(6).catch(() => null),
+      ]);
       setData(result);
-    } catch (_err) {
+      setForecast(forecastData);
+    } catch {
       toast.error('Failed to load report data');
     } finally {
       setLoading(false);
@@ -465,7 +471,7 @@ const Reports = () => {
           </button>
           <button
             onClick={exportCSV}
-            className="flex items-center gap-2 px-3 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg text-sm text-white font-medium transition-colors shadow-md shadow-blue-600/20"
+            className="flex items-center gap-2 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 rounded-lg text-sm text-white font-medium transition-colors"
           >
             <Download className="w-4 h-4" />
             Export CSV
@@ -561,6 +567,40 @@ const Reports = () => {
               );
             })}
           </div>
+        </ChartCard>
+      )}
+
+      {/* Row 4: AI Demand Forecast */}
+      {visiblePanels.demandForecast && (
+        <ChartCard title="AI Demand Forecast (Next 30 Days)" icon={TrendingUp}>
+          {!forecast?.forecasts?.length ? (
+            <p className="text-sm text-muted py-4">Not enough historical request volume yet to project demand.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm whitespace-nowrap">
+                <thead className="text-xs uppercase text-subtle border-b border-theme">
+                  <tr>
+                    <th className="py-2 pr-4">Medicine</th>
+                    <th className="py-2 px-4">Total Requested ({forecast.monthsAnalyzed}m)</th>
+                    <th className="py-2 px-4">Avg Monthly</th>
+                    <th className="py-2 pl-4">Projected Next Month</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-theme">
+                  {forecast.forecasts.slice(0, 8).map((item) => (
+                    <tr key={item.medicineId}>
+                      <td className="py-2.5 pr-4 font-medium text-primary">{item.medicineName}</td>
+                      <td className="py-2.5 px-4 font-mono tabular-nums text-muted">{item.totalRequested}</td>
+                      <td className="py-2.5 px-4 font-mono tabular-nums text-muted">{item.averageMonthlyDemand}</td>
+                      <td className="py-2.5 pl-4 font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
+                        {item.projectedNextMonthDemand} units
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </ChartCard>
       )}
 

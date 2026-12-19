@@ -7,14 +7,18 @@ import { toast } from 'react-hot-toast';
 import { ClipboardList, Check, X, QrCode, ScanLine } from 'lucide-react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { scanDonationQr } from '../../services/donationQrService';
+import { getDonations } from '../../services/donationService';
+import { useAuth } from '../../context/AuthContext';
 
 const PharmacyRequests = () => {
+  const { testingModeEnabled } = useAuth();
   const [loading, setLoading] = useState(true);
   const [requests, setRequests] = useState([]);
   const [scanRequest, setScanRequest] = useState(null);
   const [scanError, setScanError] = useState('');
   const [scanLoading, setScanLoading] = useState(false);
   const [scanResult, setScanResult] = useState(null);
+  const [manualQrCode, setManualQrCode] = useState('');
   const [rejectModal, setRejectModal] = useState(null);
   const [rejectRemarks, setRejectRemarks] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
@@ -34,7 +38,7 @@ const PharmacyRequests = () => {
       setLoading(true);
       const data = await getRequests();
       setRequests(data);
-    } catch (_err) {
+    } catch {
       toast.error('Failed to load requests');
     } finally {
       setLoading(false);
@@ -90,6 +94,50 @@ const PharmacyRequests = () => {
     window.__medicycleQrScanner = null;
     setScanRequest(null);
     setScanError('');
+    setManualQrCode('');
+  };
+
+  const submitQrToken = async (qrText, request) => {
+    setScanLoading(true);
+    setScanError('');
+    try {
+      const scanner = window.__medicycleQrScanner;
+      if (scanner) {
+        await scanner.stop().catch(() => {});
+        window.__medicycleQrScanner = null;
+      }
+      const result = await scanDonationQr(qrText, request.id);
+      setScanResult(result);
+      toast.success('QR verified. Medicine dispensed successfully.');
+      setScanRequest(null);
+      setManualQrCode('');
+      fetchRequests();
+    } catch (err) {
+      setScanError(err.response?.data?.message || 'QR does not match this request.');
+    } finally {
+      setScanLoading(false);
+    }
+  };
+
+  const handleSimulatedScan = async (request) => {
+    setScanLoading(true);
+    setScanError('');
+    try {
+      const donations = await getDonations();
+      const matching = (Array.isArray(donations) ? donations : []).find(
+        (d) => d.status === 'APPROVED' && d.qrCodeToken && d.medicineId === request.medicineId
+          && ((d.quantity || 0) - (d.distributedQuantity || 0)) >= (request.requestedQuantity || 1)
+      );
+      if (!matching) {
+        setScanError('No approved donation with an active QR token matches this medicine and quantity.');
+        setScanLoading(false);
+        return;
+      }
+      await submitQrToken(matching.qrCodeToken, request);
+    } catch (err) {
+      setScanError(err.response?.data?.message || 'Simulated scan failed.');
+      setScanLoading(false);
+    }
   };
 
   const openScanner = (request) => {
@@ -210,7 +258,7 @@ const PharmacyRequests = () => {
                           )}
                           <button
                             onClick={() => openScanner(request)}
-                            className="px-3 py-1.5 bg-indigo-600 text-white hover:bg-indigo-500 rounded text-xs font-medium transition-colors shadow-md shadow-indigo-600/20 flex items-center gap-1.5"
+                            className="px-3 py-1.5 bg-emerald-600 text-white hover:bg-emerald-700 rounded text-xs font-medium transition-colors flex items-center gap-1.5"
                             title="Scan donation QR to approve and dispense"
                           >
                             <QrCode className="h-4 w-4" />
@@ -238,7 +286,37 @@ const PharmacyRequests = () => {
               <button onClick={closeScanner} className="text-muted hover:text-primary text-xl">×</button>
             </div>
             <div id="donation-qr-reader" className="overflow-hidden rounded-xl" />
-            {scanLoading && <p className="text-sm text-indigo-400 mt-3">Validating donation and request...</p>}
+            <div className="mt-4 space-y-2 border-t border-theme pt-3">
+              <label className="block text-xs font-medium text-muted">Manual QR Token / Payload</label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={manualQrCode}
+                  onChange={(e) => setManualQrCode(e.target.value)}
+                  placeholder="Paste QR token or JSON payload..."
+                  className="flex-1 rounded-lg bg-surface2 border border-theme px-3 py-2 text-xs font-mono text-primary focus:outline-none focus:border-emerald-600"
+                />
+                <button
+                  type="button"
+                  disabled={scanLoading || !manualQrCode.trim()}
+                  onClick={() => submitQrToken(manualQrCode.trim(), scanRequest)}
+                  className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50"
+                >
+                  Verify
+                </button>
+              </div>
+              {testingModeEnabled && (
+                <button
+                  type="button"
+                  disabled={scanLoading}
+                  onClick={() => handleSimulatedScan(scanRequest)}
+                  className="w-full py-2 rounded-lg border border-emerald-600/40 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-semibold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition-colors"
+                >
+                  Simulate Matching QR Scan (Testing Mode)
+                </button>
+              )}
+            </div>
+            {scanLoading && <p className="text-sm text-emerald-600 dark:text-emerald-400 mt-3">Validating donation and request...</p>}
             {scanError && (
               <div className="mt-3 space-y-2">
                 <p className="text-sm text-red-400 bg-red-500/10 border border-red-500/30 rounded-lg p-3">{scanError}</p>

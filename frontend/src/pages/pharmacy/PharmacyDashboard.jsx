@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { getDonations } from '../../services/donationService';
 import { getRequests } from '../../services/requestService';
+import { getInventory } from '../../services/inventoryService';
 import StatsCard from '../../components/common/StatsCard';
 import StatusBadge from '../../components/common/StatusBadge';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
@@ -20,9 +21,10 @@ const PharmacyDashboard = () => {
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
-        const [donationsData, requestsData] = await Promise.all([
+        const [donationsData, requestsData, inventoryData] = await Promise.all([
           getDonations(),
-          getRequests()
+          getRequests(),
+          getInventory().catch(() => [])
         ]);
         
         const pending = donationsData.filter(d => d.status === 'PENDING' || d.status === 'UNDER_REVIEW');
@@ -30,14 +32,18 @@ const PharmacyDashboard = () => {
         
         const active = requestsData.filter(r => r.status === 'PENDING' || r.status === 'APPROVED');
         setActiveRequests(active);
+
+        const totalUnits = Array.isArray(inventoryData)
+          ? inventoryData.reduce((sum, item) => sum + (item.availableQuantity || 0), 0)
+          : 0;
         
         setStats({
           pending: pending.length,
-          inventory: 124, 
+          inventory: totalUnits,
           requests: active.length,
           verified: donationsData.filter(d => d.status === 'APPROVED').length
         });
-      } catch (_err) {
+      } catch {
         toast.error('Failed to load dashboard data');
       } finally {
         setLoading(false);
@@ -71,7 +77,7 @@ const PharmacyDashboard = () => {
         <div className="bg-surface rounded-xl shadow-sm border border-theme overflow-hidden">
           <div className="px-6 py-5 border-b border-theme flex justify-between items-center bg-surface2/30">
             <h2 className="text-lg font-semibold text-primary">Pending Verifications</h2>
-            <Link to="/pharmacy/pending" className="text-sm font-medium text-blue-500 hover:text-blue-400">View All</Link>
+            <Link to="/pharmacy/pending" className="text-sm font-medium text-emerald-600 dark:text-emerald-400 hover:underline">View All</Link>
           </div>
           
           {pendingDonations.length === 0 ? (
@@ -94,7 +100,7 @@ const PharmacyDashboard = () => {
                   </div>
                   <Link 
                     to={`/pharmacy/pending/${donation.id}`}
-                    className="px-3 py-1.5 bg-blue-500/15 text-blue-400 rounded text-sm font-medium border border-blue-500/30 hover:bg-blue-500/25 transition-colors"
+                    className="px-3 py-1.5 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 rounded text-sm font-medium border border-emerald-600/30 hover:bg-emerald-600/20 transition-colors"
                   >
                     Review
                   </Link>
@@ -108,7 +114,7 @@ const PharmacyDashboard = () => {
         <div className="bg-surface rounded-xl shadow-sm border border-theme overflow-hidden">
           <div className="px-6 py-5 border-b border-theme flex justify-between items-center bg-surface2/30">
             <h2 className="text-lg font-semibold text-primary">Active Requests</h2>
-            <Link to="/pharmacy/requests" className="text-sm font-medium text-blue-500 hover:text-blue-400">View All</Link>
+            <Link to="/pharmacy/requests" className="text-sm font-medium text-emerald-600 dark:text-emerald-400 hover:underline">View All</Link>
           </div>
           
           {activeRequests.length === 0 ? (

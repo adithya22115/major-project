@@ -78,7 +78,7 @@ const PharmacyVerificationsTab = () => {
       }
 
       setVerifications(data);
-    } catch (_err) {
+    } catch {
       toast.error('Failed to load pharmacy verifications');
     } finally {
       setLoading(false);
@@ -127,7 +127,7 @@ const PharmacyVerificationsTab = () => {
       }
       toast.success('Pharmacy verified and approved successfully');
       setVerifications(prev => prev.filter(v => v.id !== verification.id));
-    } catch (_err) {
+    } catch {
       toast.error('Failed to approve pharmacy');
     } finally {
       setActionLoading(null);
@@ -148,7 +148,7 @@ const PharmacyVerificationsTab = () => {
       setVerifications(prev => prev.filter(v => v.id !== rejectModal));
       setRejectModal(null);
       setRejectRemarks('');
-    } catch (_err) {
+    } catch {
       toast.error('Failed to reject pharmacy');
     } finally {
       setActionLoading(null);

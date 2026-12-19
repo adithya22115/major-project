@@ -4,18 +4,12 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ============================================================
-   DESIGN TOKENS - Light & Dark
-   Dark palette inspired by "Cinematic Lens" dark theme:
-   Background: #0f172a (slate-900)
-   Surface:    #1e293b (slate-800)
-   Surface2:   #334155 (slate-700)
-   Border:     #334155
-   Primary:    #3b82f6 (blue-500)
-   Text:       #f1f5f9 (slate-100)
-   Muted:      #94a3b8 (slate-400)
+   DESIGN TOKENS - Clinical Light Mode (Default) & Dark Mode
+   Light: #F8FAFC canvas, #FFFFFF surface, #F1F5F9 surface2,
+          #E2E8F0 1px borders, #059669 Clinical Emerald accent
    ============================================================ */
 :root {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
   color-scheme: light dark;
 
   /* Light mode tokens */
@@ -24,12 +18,14 @@
   --color-bg-surface2:  #f1f5f9;
   --color-border:       #e2e8f0;
   --color-text-primary: #0f172a;
-  --color-text-muted:   #64748b;
-  --color-text-subtle:  #94a3b8;
+  --color-text-muted:   #475569;
+  --color-text-subtle:  #64748b;
+  --color-accent:       #059669;
+  --color-accent-hover: #047857;
 }
 
 .dark {
-  /* Dark mode tokens — no light colors anywhere */
+  /* Dark mode tokens */
   --color-bg-page:      #0f172a;
   --color-bg-surface:   #1e293b;
   --color-bg-surface2:  #334155;
@@ -37,6 +33,25 @@
   --color-text-primary: #f1f5f9;
   --color-text-muted:   #94a3b8;
   --color-text-subtle:  #64748b;
+  --color-accent:       #10b981;
+  --color-accent-hover: #059669;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: 'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.font-mono, .tabular-nums {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sub-200ms clinical motion curve */
+.transition-clinical {
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Apply page background and text through custom properties */

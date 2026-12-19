@@ -127,8 +127,19 @@ const DonateMedicine = () => {
     }
   };
 
-  const inputClass = "w-full rounded-lg bg-surface2 border border-theme text-primary placeholder-subtle p-2.5 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-colors";
+  const inputClass = "w-full rounded-lg bg-surface2 border border-theme text-primary placeholder-subtle p-2.5 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition-colors";
   const labelClass = "block text-sm font-medium text-muted mb-1.5";
+
+  const expiryWarning = (() => {
+    if (!formData.expiryDate) return '';
+    const [y, m] = formData.expiryDate.split('-').map(Number);
+    if (!y || !m) return '';
+    const expiryEnd = new Date(y, m, 0);
+    const diffDays = Math.ceil((expiryEnd.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+    if (diffDays <= 0) return 'Selected expiry month has already passed and cannot be donated.';
+    if (diffDays <= 30) return `Near-expiry notice: expires in ~${diffDays} days; pharmacies prioritize longer shelf-life.`;
+    return '';
+  })();
 
   return (
     <div className="max-w-4xl mx-auto">
@@ -206,7 +217,12 @@ const DonateMedicine = () => {
 
             <div>
               <label className={labelClass}>Expiry Date *</label>
-              <input type="month" name="expiryDate" required value={formData.expiryDate} onChange={handleChange} className={inputClass} />
+              <input type="month" name="expiryDate" required value={formData.expiryDate} onChange={handleChange} className={`${inputClass} font-mono tabular-nums`} />
+              {expiryWarning && (
+                <p className={`text-xs mt-1.5 font-medium ${expiryWarning.includes('already passed') ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                  {expiryWarning}
+                </p>
+              )}
             </div>
 
             <div className="col-span-1 md:col-span-2">
@@ -253,24 +269,31 @@ const DonateMedicine = () => {
               type="button"
               onClick={handleAnalyzeImage}
               disabled={analyzing || images.length === 0}
-              className="mt-3 px-4 py-2 border border-blue-500 text-blue-500 rounded-lg font-medium hover:bg-blue-500/10 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="mt-3 px-4 py-2 border border-emerald-600 text-emerald-700 dark:text-emerald-400 rounded-lg font-medium hover:bg-emerald-50 dark:hover:bg-emerald-500/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {analyzing ? 'Analyzing Medicine Image...' : 'Scan Medicine'}
             </button>
             {scanMessage && <p className="text-sm text-muted mt-3">{scanMessage}</p>}
             {Object.keys(fieldConfidence).length > 0 && (
               <div className="mt-3 flex flex-wrap gap-2">
-                {Object.entries(fieldConfidence).filter(([, field]) => field?.value).map(([field, detail]) => (
-                  <span key={field} className={`text-xs px-2 py-1 rounded-full border ${
-                    detail.confidenceBand === 'HIGH'
-                      ? 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10'
-                      : detail.confidenceBand === 'MEDIUM'
-                        ? 'text-amber-400 border-amber-500/30 bg-amber-500/10'
-                        : 'text-red-400 border-red-500/30 bg-red-500/10'
-                  }`}>
-                    {field}: {detail.confidenceBand || 'LOW'} ({Math.round((detail.confidence || 0) * 100)}%)
-                  </span>
-                ))}
+                {Object.entries(fieldConfidence).filter(([, field]) => field?.value).map(([field, detail]) => {
+                  const bandLabel = detail.confidenceBand === 'HIGH'
+                    ? 'High'
+                    : detail.confidenceBand === 'MEDIUM'
+                      ? 'Review'
+                      : 'Manual';
+                  return (
+                    <span key={field} className={`text-xs px-2.5 py-1 rounded-full border font-mono tabular-nums ${
+                      detail.confidenceBand === 'HIGH'
+                        ? 'text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10'
+                        : detail.confidenceBand === 'MEDIUM'
+                          ? 'text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10'
+                          : 'text-red-700 dark:text-red-400 border-red-300 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10'
+                    }`}>
+                      {field}: {bandLabel} ({Math.round((detail.confidence || 0) * 100)}%)
+                    </span>
+                  );
+                })}
               </div>
             )}
             <p className="text-xs text-subtle mt-2">AI suggestions are not a substitute for checking the package yourself. You can edit every field.</p>
@@ -287,7 +310,7 @@ const DonateMedicine = () => {
               <button
                 type="button"
                 onClick={handleAnalyzeImage}
-                className="mt-3 px-3 py-1.5 rounded-lg border border-blue-500/50 text-blue-400 text-sm"
+                className="mt-3 px-3 py-1.5 rounded-lg border border-emerald-600/40 text-emerald-700 dark:text-emerald-400 text-sm"
               >
                 Try Scanning Again
               </button>
@@ -315,7 +338,7 @@ const DonateMedicine = () => {
           <button type="button" onClick={() => navigate('/donor/dashboard')} className="px-5 py-2.5 border border-theme rounded-lg text-primary font-medium hover:bg-surface2 transition-colors flex items-center gap-2">
             <X className="h-4 w-4" /> Cancel
           </button>
-          <button type="submit" disabled={loading} className="px-5 py-2.5 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-500 transition-colors flex items-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed shadow-md shadow-blue-600/20">
+          <button type="submit" disabled={loading} className="px-5 py-2.5 bg-emerald-600 text-white rounded-lg font-medium hover:bg-emerald-700 transition-colors flex items-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed">
             {loading ? <span className="animate-spin inline-block h-4 w-4 border-2 border-current border-t-transparent text-white rounded-full"></span> : <Save className="h-4 w-4" />}
             Submit Donation
           </button>

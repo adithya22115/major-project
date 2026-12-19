@@ -26,8 +26,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
 import java.util.Collections;
@@ -277,5 +279,42 @@ class AuthServiceTest {
 
         assertThrows(ResourceNotFoundException.class,
                 () -> authService.resendVerification("nonexistent@example.com"));
+    }
+
+    @Test
+    void switchTestingRole_shouldThrowAccessDenied_whenDisabled() {
+        ReflectionTestUtils.setField(authService, "roleSwitchTestingEnabled", false);
+        UserPrincipal caller = new UserPrincipal(testUser);
+
+        assertThrows(AccessDeniedException.class,
+                () -> authService.switchTestingRole(RoleType.ADMIN, true, caller));
+    }
+
+    @Test
+    void switchTestingRole_shouldReturnScopedTokens_whenEnabled() {
+        ReflectionTestUtils.setField(authService, "roleSwitchTestingEnabled", true);
+        Role pharmacyRole = Role.builder().id(3L).roleName(RoleType.PHARMACY).build();
+        UserPrincipal caller = new UserPrincipal(testUser);
+
+        when(roleRepository.findByRoleName(RoleType.PHARMACY)).thenReturn(Optional.of(pharmacyRole));
+        when(userRepository.findByEmailIgnoreCase("testing.pharmacy.pending@medicycle.local"))
+                .thenReturn(Optional.empty());
+        when(passwordEncoder.encode(anyString())).thenReturn("encoded");
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> {
+            User saved = inv.getArgument(0);
+            saved.setId(99L);
+            return saved;
+        });
+        when(jwtService.getDefaultExpiration()).thenReturn(86400000L);
+        when(jwtService.getRefreshExpiration()).thenReturn(604800000L);
+        when(jwtService.generateToken(any(UserPrincipal.class), anyLong())).thenReturn("test-jwt");
+        when(jwtService.generateRefreshToken(any(UserPrincipal.class))).thenReturn("test-refresh");
+
+        AuthResponse response = authService.switchTestingRole(RoleType.PHARMACY, false, caller);
+
+        assertEquals(RoleType.PHARMACY, response.getRole());
+        assertFalse(response.isVerified());
+        assertEquals("test-jwt", response.getToken());
+        verify(auditService).log(eq(testUser), eq("TESTING_ROLE_SWITCH:PHARMACY"), eq("User"), eq(99L));
     }
 }

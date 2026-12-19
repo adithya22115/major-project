@@ -10,7 +10,7 @@ const DoctorDashboard = () => {
 
   const load = async () => {
     try { setAppointments(await getDoctorAppointments()); }
-    catch (_err) { toast.error('Could not load appointments'); }
+    catch { toast.error('Could not load appointments'); }
     finally { setLoading(false); }
   };
 
@@ -27,7 +27,7 @@ const DoctorDashboard = () => {
           : 'Consultation marked as completed'
       );
       load();
-    } catch (_err) { toast.error('Could not update appointment'); }
+    } catch { toast.error('Could not update appointment'); }
   };
 
   const openWhatsApp = (appointment) => {

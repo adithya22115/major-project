@@ -8,28 +8,30 @@ const StatusBadge = ({ status }) => {
   switch (status?.toUpperCase()) {
     case 'APPROVED':
     case 'COMPLETED':
-      colorClass = 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
-      dotClass   = 'bg-emerald-400';
+    case 'DELIVERED':
+      colorClass = 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-400 dark:border-emerald-500/30';
+      dotClass   = 'bg-emerald-600 dark:bg-emerald-400';
       break;
     case 'PENDING':
     case 'UNDER_REVIEW':
-      colorClass = 'bg-amber-500/15 text-amber-400 border-amber-500/30';
-      dotClass   = 'bg-amber-400 animate-pulse';
+    case 'IN_TRANSIT':
+    case 'ASSIGNED':
+      colorClass = 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-400 dark:border-amber-500/30';
+      dotClass   = 'bg-amber-600 dark:bg-amber-400 animate-pulse';
       break;
     case 'REJECTED':
-      colorClass = 'bg-red-500/15 text-red-400 border-red-500/30';
-      dotClass   = 'bg-red-400';
-      break;
-    case 'DISTRIBUTED':
-      colorClass = 'bg-blue-500/15 text-blue-400 border-blue-500/30';
-      dotClass   = 'bg-blue-400';
-      break;
     case 'EXPIRED':
-      colorClass = 'bg-slate-500/15 text-slate-400 border-slate-500/30';
-      dotClass   = 'bg-slate-500';
+    case 'CANCELLED':
+      colorClass = 'bg-red-50 text-red-700 border-red-200 dark:bg-red-500/15 dark:text-red-400 dark:border-red-500/30';
+      dotClass   = 'bg-red-600 dark:bg-red-400';
+      break;
+    case 'AVAILABLE':
+    case 'DISTRIBUTED':
+      colorClass = 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-400 dark:border-emerald-500/30';
+      dotClass   = 'bg-emerald-600 dark:bg-emerald-400';
       break;
     default:
-      colorClass = 'bg-slate-500/15 text-slate-400 border-slate-500/30';
+      colorClass = 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-500/15 dark:text-slate-400 dark:border-slate-500/30';
       dotClass   = 'bg-slate-500';
       label      = status || 'UNKNOWN';
   }

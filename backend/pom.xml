@@ -104,11 +104,6 @@
 			<version>8.10.1</version>
 		</dependency>
 		<dependency>
-			<groupId>com.google.guava</groupId>
-			<artifactId>guava</artifactId>
-			<version>33.4.0-jre</version>
-		</dependency>
-		<dependency>
 			<groupId>dev.samstevens.totp</groupId>
 			<artifactId>totp-spring-boot-starter</artifactId>
 			<version>1.7.1</version>

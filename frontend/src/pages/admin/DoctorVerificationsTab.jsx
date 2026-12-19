@@ -81,7 +81,7 @@ const DoctorVerificationsTab = () => {
       }
 
       setVerifications(data);
-    } catch (_err) {
+    } catch {
       toast.error('Failed to load doctor verifications');
     } finally {
       setLoading(false);
@@ -130,7 +130,7 @@ const DoctorVerificationsTab = () => {
       }
       toast.success('Doctor verified and approved successfully');
       setVerifications(prev => prev.filter(v => v.id !== verification.id));
-    } catch (_err) {
+    } catch {
       toast.error('Failed to approve doctor');
     } finally {
       setActionLoading(null);
@@ -151,7 +151,7 @@ const DoctorVerificationsTab = () => {
       setVerifications(prev => prev.filter(v => v.id !== rejectModal));
       setRejectModal(null);
       setRejectRemarks('');
-    } catch (_err) {
+    } catch {
       toast.error('Failed to reject doctor');
     } finally {
       setActionLoading(null);

@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.util.StringUtils;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.netty.http.client.HttpClient;
 
 import java.time.Duration;
@@ -82,9 +83,9 @@ public class HealthAssistantService {
             @Value("${llm.max-tokens:1024}") int maxTokens,
             @Value("${llm.timeout-seconds:15}") int timeoutSeconds,
             ObjectMapper objectMapper) {
-        this.apiKey = apiKey;
-        this.apiUrl = apiUrl;
-        this.model = model;
+        this.apiKey = sanitizeConfigValue(apiKey);
+        this.apiUrl = sanitizeConfigValue(apiUrl);
+        this.model = sanitizeConfigValue(model);
         this.maxTokens = maxTokens;
         this.timeoutSeconds = timeoutSeconds;
         this.objectMapper = objectMapper;
@@ -110,6 +111,9 @@ public class HealthAssistantService {
         try {
             String llmResponse = callLlm(request);
             return parseLlmResponse(llmResponse);
+        } catch (WebClientResponseException ex) {
+            log.warn("LLM API call failed ({} {}): {}", ex.getStatusCode().value(), ex.getStatusText(), ex.getResponseBodyAsString());
+            return generateFallbackAnalysis(request);
         } catch (Exception ex) {
             log.warn("LLM API call failed ({}), using internal fallback", ex.getMessage());
             return generateFallbackAnalysis(request);
@@ -225,6 +229,20 @@ public class HealthAssistantService {
         if (!endpoint.contains(":generateContent")) {
             endpoint = endpoint.replaceAll("/+$", "") + "/" + model + ":generateContent";
         }
+        try {
+            return postGemini(endpoint, root);
+        } catch (WebClientResponseException ex) {
+            if (ex.getStatusCode().value() == 404 && !endpoint.contains("gemini-2.5-flash")) {
+                log.warn("Gemini model '{}' returned 404; retrying with gemini-2.5-flash", model);
+                String fallbackEndpoint = apiUrl.replaceAll("/+$", "").replaceAll("/[^/]+:generateContent$", "")
+                        + "/gemini-2.5-flash:generateContent";
+                return postGemini(fallbackEndpoint, root);
+            }
+            throw ex;
+        }
+    }
+
+    private String postGemini(String endpoint, ObjectNode root) throws Exception {
         String requestUri = UriComponentsBuilder.fromUriString(endpoint)
                 .queryParam("key", apiKey)
                 .build()
@@ -243,6 +261,16 @@ public class HealthAssistantService {
             throw new RuntimeException("Empty response from Gemini API");
         }
         return responseBody;
+    }
+
+    private static String sanitizeConfigValue(String value) {
+        if (value == null) return "";
+        String trimmed = value.trim();
+        if ((trimmed.startsWith("\"") && trimmed.endsWith("\""))
+                || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
+            trimmed = trimmed.substring(1, trimmed.length() - 1).trim();
+        }
+        return trimmed;
     }
 
     private SymptomCheckResponse parseGeminiResponse(JsonNode root) {

@@ -7,6 +7,28 @@ const api = axios.create({
 let isRefreshing = false;
 let failedQueue = [];
 
+const getRoleLoginPath = () => {
+  try {
+    const role = JSON.parse(localStorage.getItem('user') || '{}').role;
+    const paths = {
+      ADMIN: '/admin/login', PHARMACY: '/pharmacy/login', DOCTOR: '/doctor/login',
+      DELIVERY_PARTNER: '/delivery/login', DONOR: '/donor/login', RECIPIENT: '/recipient/login',
+    };
+    return paths[role] || '/admin/login';
+  } catch {
+    return '/admin/login';
+  }
+};
+
+const isAuthPage = (path) => [
+  '/login', '/admin/login', '/pharmacy/login', '/doctor/login', '/delivery/login',
+  '/donor/login', '/recipient/login', '/register', '/donor/register', '/recipient/register',
+  '/admin/forgot-password', '/pharmacy/forgot-password', '/doctor/forgot-password',
+  '/delivery/forgot-password', '/donor/forgot-password', '/recipient/forgot-password',
+  '/doctor/register', '/doctor-register', '/pharmacy/register', '/pharmacy-register',
+  '/delivery/register', '/delivery-register', '/staff-login', '/forgot-password', '/reset-password',
+].some((route) => path === route || path.startsWith(`${route}/`));
+
 const processQueue = (error, token = null) => {
   failedQueue.forEach((prom) => {
     if (error) {
@@ -44,10 +66,11 @@ api.interceptors.response.use(
 
     if (error.response?.status === 401 && !originalRequest._retry) {
       if (originalRequest.url === '/auth/refresh') {
+        const loginPath = getRoleLoginPath();
         localStorage.removeItem('token');
         localStorage.removeItem('refreshToken');
         localStorage.removeItem('user');
-        window.location.href = '/login';
+        window.location.href = loginPath;
         return Promise.reject(error);
       }
 
@@ -67,12 +90,13 @@ api.interceptors.response.use(
 
       const refreshToken = localStorage.getItem('refreshToken');
       if (!refreshToken) {
+        const loginPath = getRoleLoginPath();
         localStorage.removeItem('token');
         localStorage.removeItem('refreshToken');
         localStorage.removeItem('user');
         const path = window.location.pathname;
-        if (!['/login', '/register', '/doctor-register', '/staff-login', '/forgot-password', '/reset-password'].includes(path)) {
-          window.location.href = '/login';
+        if (!isAuthPage(path)) {
+          window.location.href = loginPath;
         }
         isRefreshing = false;
         return Promise.reject(error);
@@ -90,11 +114,12 @@ api.interceptors.response.use(
         originalRequest.headers.Authorization = `Bearer ${newToken}`;
         return api(originalRequest);
       } catch (refreshError) {
+        const loginPath = getRoleLoginPath();
         processQueue(refreshError, null);
         localStorage.removeItem('token');
         localStorage.removeItem('refreshToken');
         localStorage.removeItem('user');
-        window.location.href = '/login';
+        window.location.href = loginPath;
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;

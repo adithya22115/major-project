@@ -60,7 +60,7 @@ const PharmacyVerification = () => {
           documentUrls: data.documentUrls || [],
         });
       }
-    } catch (_err) {
+    } catch {
       // No verification yet
     }
   };
@@ -80,7 +80,7 @@ const PharmacyVerification = () => {
         toast.success('Your pharmacy license has been approved!');
         navigate('/pharmacy/dashboard', { replace: true });
       }
-    } catch (_err) {
+    } catch {
       toast.error('Failed to refresh status');
     } finally {
       setRefreshing(false);

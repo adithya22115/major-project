@@ -43,7 +43,7 @@ const DeliveryPendingPage = () => {
       await logout();
     } catch {
       localStorage.clear();
-      window.location.href = '/login?tab=delivery';
+      window.location.href = '/delivery/login';
     }
   };
 

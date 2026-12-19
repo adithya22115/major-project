@@ -21,7 +21,7 @@ const MedicineDetails = () => {
       try {
         const data = await getMedicineById(id);
         setMedicine(data);
-      } catch (_err) {
+      } catch {
         toast.error('Failed to load medicine details');
         navigate('/recipient/medicines');
       } finally {

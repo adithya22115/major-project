@@ -4,7 +4,8 @@ import Navbar from '../../components/common/Navbar';
 import { KeyRound, Mail, Loader2, ArrowLeft, CheckCircle } from 'lucide-react';
 import api from '../../services/api';
 
-const ForgotPasswordPage = () => {
+const ForgotPasswordPage = ({ role = 'admin' }) => {
+  const loginPath = `/${role}/login`;
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -64,7 +65,7 @@ const ForgotPasswordPage = () => {
                       Try another email
                     </button>
                     <Link
-                      to="/login"
+                      to={loginPath}
                       className="w-full flex justify-center items-center gap-2 py-3 px-4 rounded-xl text-sm font-semibold text-muted bg-surface2 hover:bg-surface2/80 border border-theme transition-all"
                     >
                       <ArrowLeft className="h-4 w-4" />
@@ -124,7 +125,7 @@ const ForgotPasswordPage = () => {
             <div className="bg-surface2/50 px-8 py-5 border-t border-theme text-center">
               <p className="text-sm text-muted">
                 Remember your password?{' '}
-                <Link to="/login" className="font-semibold text-amber-500 hover:text-amber-400">
+                <Link to={loginPath} className="font-semibold text-amber-500 hover:text-amber-400">
                   Sign in here
                 </Link>
               </p>

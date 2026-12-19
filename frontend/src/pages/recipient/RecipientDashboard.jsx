@@ -36,7 +36,7 @@ const RecipientDashboard = () => {
         const available = medicinesData.length; 
         
         setStats({ available, requested, approved, completed });
-      } catch (_err) {
+      } catch {
         toast.error('Failed to load dashboard data');
       } finally {
         setLoading(false);

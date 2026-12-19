@@ -35,6 +35,13 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [pendingTwoFactorEmail, setPendingTwoFactorEmail] = useState(null);
+  const [testingModeEnabled, setTestingModeEnabled] = useState(false);
+
+  useEffect(() => {
+    api.get('/auth/testing/status')
+      .then((res) => setTestingModeEnabled(Boolean(res.data?.enabled)))
+      .catch(() => setTestingModeEnabled(false));
+  }, []);
 
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -44,10 +51,15 @@ export const AuthProvider = ({ children }) => {
         const decoded = decodeToken(token);
         if (decoded && decoded.exp * 1000 > Date.now()) {
           const parsedUser = JSON.parse(storedUser);
+          if (parsedUser.isGuest) {
+            clearAuth();
+            setLoading(false);
+            return;
+          }
           setUser(parsedUser);
           api.get('/users/profile')
             .then((response) => {
-              const updatedUser = buildUserInfoFromResult(response.data, parsedUser.isGuest);
+              const updatedUser = buildUserInfoFromResult(response.data);
               localStorage.setItem('user', JSON.stringify(updatedUser));
               setUser(updatedUser);
             })
@@ -62,7 +74,7 @@ export const AuthProvider = ({ children }) => {
             clearAuth();
           }
         }
-      } catch (_error) {
+      } catch {
         clearAuth();
       }
     }
@@ -182,25 +194,6 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const guestRegister = async (name, role, phone, pincode, latitude, longitude) => {
-    const payload = { name, role };
-    if (phone) payload.phone = phone;
-    if (pincode) payload.pincode = pincode;
-    if (latitude != null) payload.latitude = latitude;
-    if (longitude != null) payload.longitude = longitude;
-    const response = await api.post('/auth/guest-register', payload);
-    const data = response.data;
-    const userInfo = {
-      ...buildUserInfo(data),
-      isGuest: true,
-    };
-    localStorage.setItem('token', data.token);
-    localStorage.setItem('refreshToken', data.refreshToken);
-    localStorage.setItem('user', JSON.stringify(userInfo));
-    setUser(userInfo);
-    return { user: userInfo, token: data.token };
-  };
-
   const updateUserLocation = (city, state, pincode) => {
     setUser((prev) => {
       const updated = { ...prev, city, state, pincode };
@@ -238,7 +231,7 @@ export const AuthProvider = ({ children }) => {
     verified: data.verified || false,
   });
 
-  const buildUserInfoFromResult = (result, isGuest = user?.isGuest || false) => ({
+  const buildUserInfoFromResult = (result) => ({
     userId: result.id,
     name: result.name,
     email: result.email,
@@ -250,7 +243,6 @@ export const AuthProvider = ({ children }) => {
     longitude: result.longitude || null,
     verified: result.isVerified ?? result.verified ?? false,
     isTwoFactorEnabled: result.isTwoFactorEnabled || false,
-    isGuest,
   });
 
   const refreshUser = async () => {
@@ -261,15 +253,27 @@ export const AuthProvider = ({ children }) => {
     return updatedUser;
   };
 
+  const switchTestingRole = async (role, verified = true) => {
+    const response = await api.post('/auth/testing/switch-role', { role, verified });
+    const data = response.data;
+    const userInfo = buildUserInfo(data);
+    localStorage.setItem('token', data.token);
+    localStorage.setItem('refreshToken', data.refreshToken);
+    localStorage.setItem('user', JSON.stringify(userInfo));
+    setUser(userInfo);
+    return userInfo;
+  };
+
   const value = {
     user,
     login,
     register,
     registerDeliveryPartner,
     logout,
-    guestRegister,
     verifyTwoFactor,
     pendingTwoFactorEmail,
+    testingModeEnabled,
+    switchTestingRole,
     updateUserLocation,
     updateLocation,
     setPincode,

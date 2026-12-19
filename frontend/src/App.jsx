@@ -11,6 +11,7 @@ import Layout from './components/common/Layout';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
+import RoleRegisterPage from './pages/auth/RoleRegisterPage';
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
 import ResetPasswordPage from './pages/auth/ResetPasswordPage';
 import NotFoundPage from './pages/NotFoundPage';
@@ -34,6 +35,7 @@ import PendingDonations from './pages/pharmacy/PendingDonations';
 import IncomingDeliveries from './pages/pharmacy/IncomingDeliveries';
 import InventoryManagement from './pages/pharmacy/InventoryManagement';
 import PharmacyRequests from './pages/pharmacy/PharmacyRequests';
+import PharmacyReports from './pages/pharmacy/PharmacyReports';
 import PharmacyVerification from './pages/pharmacy/PharmacyVerification';
 import PharmacyRegisterPage from './pages/pharmacy/PharmacyRegisterPage';
 
@@ -90,8 +92,6 @@ function App() {
   };
 
   const isAuthenticated = Boolean(user);
-  const isDonor = isAuthenticated && user.role === 'DONOR';
-  const isRecipient = isAuthenticated && user.role === 'RECIPIENT';
   const isPharmacy = isAuthenticated && user.role === 'PHARMACY';
   const isDoctor = isAuthenticated && user.role === 'DOCTOR';
   const isDeliveryPartner = isAuthenticated && user.role === 'DELIVERY_PARTNER';
@@ -101,16 +101,24 @@ function App() {
   const deliveryVerified = isDeliveryPartner && user.verified === true;
 
   const requireRole = (allowed, element) => {
-    if (!isAuthenticated) return <Navigate to="/login" replace />;
+    if (!isAuthenticated) return <Navigate to="/admin/login" replace />;
     if (!allowed.includes(user.role)) return <Navigate to={getDashboardPath(user.role, user.verified)} replace />;
     return element;
   };
 
   const requireVerifiedPharmacy = (element) => {
-    if (!isAuthenticated) return <Navigate to="/staff-login" replace />;
+    if (!isAuthenticated) return <Navigate to="/pharmacy/login" replace />;
     if (user.role === 'ADMIN') return element;
     if (!isPharmacy) return <Navigate to={getDashboardPath(user.role, user.verified)} replace />;
     if (!pharmacyVerified) return <Navigate to="/pharmacy/verification" replace />;
+    return element;
+  };
+
+  const requireApprovedAccount = (element) => {
+    if (!isAuthenticated) return <Navigate to="/admin/login" replace />;
+    if (isPharmacy && !pharmacyVerified) return <Navigate to="/pharmacy/verification" replace />;
+    if (isDoctor && !doctorVerified) return <Navigate to="/doctor/verification" replace />;
+    if (isDeliveryPartner && !deliveryVerified) return <Navigate to="/delivery/pending" replace />;
     return element;
   };
 
@@ -124,64 +132,77 @@ function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/landing" element={<LandingPage />} />
 
-          <Route
-            path="/login"
-            element={isAuthenticated && !user?.isGuest ? <Navigate to={getDashboardPath(user.role, user.verified)} replace /> : <LoginPage />}
-          />
+          <Route path="/login" element={<Navigate to="/admin/login" replace />} />
+          <Route path="/admin/login" element={<LoginPage defaultTab="admin" roleOnly />} />
+          <Route path="/pharmacy/login" element={<LoginPage defaultTab="pharmacy" roleOnly />} />
+          <Route path="/doctor/login" element={<LoginPage defaultTab="doctor" roleOnly />} />
+          <Route path="/donor/login" element={<LoginPage defaultTab="donor" roleOnly />} />
+          <Route path="/recipient/login" element={<LoginPage defaultTab="recipient" roleOnly />} />
           <Route
             path="/staff-login"
             element={
-              isAuthenticated && !user?.isGuest && ['ADMIN', 'DOCTOR', 'PHARMACY'].includes(user?.role)
+              isAuthenticated && ['ADMIN', 'DOCTOR', 'PHARMACY'].includes(user?.role)
                 ? <Navigate to={getDashboardPath(user.role, user.verified)} replace />
-                : <LoginPage staffOnly />
+                : <Navigate to="/admin/login" replace />
             }
           />
 
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/admin/forgot-password" element={<ForgotPasswordPage role="admin" />} />
+          <Route path="/pharmacy/forgot-password" element={<ForgotPasswordPage role="pharmacy" />} />
+          <Route path="/doctor/forgot-password" element={<ForgotPasswordPage role="doctor" />} />
+          <Route path="/delivery/forgot-password" element={<ForgotPasswordPage role="delivery" />} />
+          <Route path="/donor/forgot-password" element={<ForgotPasswordPage role="donor" />} />
+          <Route path="/recipient/forgot-password" element={<ForgotPasswordPage role="recipient" />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
 
           <Route
             path="/register"
-            element={isAuthenticated ? <Navigate to={getDashboardPath(user.role, user.verified)} replace /> : <RegisterPage />}
+            element={<RegisterPage />}
           />
+          <Route path="/donor/register" element={<RoleRegisterPage role="DONOR" />} />
+          <Route path="/recipient/register" element={<RoleRegisterPage role="RECIPIENT" />} />
 
           {/* ─── Staff Registration ─── */}
           <Route
             path="/doctor-register"
-            element={isAuthenticated ? <Navigate to={getDashboardPath(user.role, user.verified)} replace /> : <DoctorRegisterPage />}
+            element={<DoctorRegisterPage />}
           />
           <Route
             path="/doctor/register"
-            element={isAuthenticated ? <Navigate to={getDashboardPath(user.role, user.verified)} replace /> : <DoctorRegisterPage />}
+            element={<DoctorRegisterPage />}
           />
           <Route
             path="/pharmacy-register"
-            element={isAuthenticated ? <Navigate to={getDashboardPath(user.role, user.verified)} replace /> : <PharmacyRegisterPage />}
+            element={<PharmacyRegisterPage />}
           />
           <Route
             path="/pharmacy/register"
-            element={isAuthenticated ? <Navigate to={getDashboardPath(user.role, user.verified)} replace /> : <PharmacyRegisterPage />}
+            element={<PharmacyRegisterPage />}
           />
 
           {/* ─── Delivery Partner Registration & Login ─── */}
           <Route
             path="/delivery/register"
-            element={isAuthenticated ? <Navigate to={getDashboardPath(user.role, user.verified)} replace /> : <DeliveryPartnerRegisterPage />}
+            element={<DeliveryPartnerRegisterPage />}
           />
           <Route
             path="/delivery-register"
-            element={isAuthenticated ? <Navigate to={getDashboardPath(user.role, user.verified)} replace /> : <DeliveryPartnerRegisterPage />}
+            element={<DeliveryPartnerRegisterPage />}
           />
           <Route
             path="/delivery/login"
-            element={
-              isAuthenticated && !user?.isGuest && user?.role === 'DELIVERY_PARTNER'
-                ? <Navigate to={getDashboardPath(user.role, user.verified)} replace />
-                : <LoginPage defaultTab="delivery" />
-            }
+            element={<LoginPage defaultTab="delivery" roleOnly />}
           />
           {/* Pending approval — accessible before Layout (unverified partner lands here) */}
-          <Route path="/delivery/pending" element={<DeliveryPendingPage />} />
+          <Route
+            path="/delivery/pending"
+            element={
+              !isDeliveryPartner ? <Navigate to="/delivery/login" replace />
+                : deliveryVerified ? <Navigate to="/delivery/dashboard" replace />
+                : <DeliveryPendingPage />
+            }
+          />
 
           {/* ─── Authenticated / Layout pages ─── */}
           <Route element={<Layout />}>
@@ -202,7 +223,11 @@ function App() {
             {/* Pharmacy */}
             <Route
               path="/pharmacy/verification"
-              element={isPharmacy ? <PharmacyVerification /> : <Navigate to="/staff-login" replace />}
+              element={
+                !isPharmacy ? <Navigate to="/pharmacy/login" replace />
+                  : pharmacyVerified ? <Navigate to="/pharmacy/dashboard" replace />
+                  : <PharmacyVerification />
+              }
             />
             <Route path="/pharmacy/dashboard"  element={requireVerifiedPharmacy(<PharmacyDashboard />)} />
             <Route path="/pharmacy/pending"      element={requireVerifiedPharmacy(<PendingDonations />)} />
@@ -210,17 +235,21 @@ function App() {
             <Route path="/pharmacy/incoming"    element={requireVerifiedPharmacy(<IncomingDeliveries />)} />
             <Route path="/pharmacy/inventory"  element={requireVerifiedPharmacy(<InventoryManagement />)} />
             <Route path="/pharmacy/requests"   element={requireVerifiedPharmacy(<PharmacyRequests />)} />
-            <Route path="/pharmacy/reports"    element={requireVerifiedPharmacy(<Reports />)} />
+            <Route path="/pharmacy/reports"    element={requireVerifiedPharmacy(<PharmacyReports />)} />
 
             {/* Doctor */}
             <Route
               path="/doctor/verification"
-              element={isDoctor ? <DoctorVerification /> : <Navigate to="/staff-login" replace />}
+              element={
+                !isDoctor ? <Navigate to="/doctor/login" replace />
+                  : doctorVerified ? <Navigate to="/doctor/dashboard" replace />
+                  : <DoctorVerification />
+              }
             />
             <Route
               path="/doctor/dashboard"
               element={
-                !isDoctor ? <Navigate to="/staff-login" replace />
+                !isDoctor ? <Navigate to="/doctor/login" replace />
                   : doctorVerified ? <DoctorDashboard />
                   : <Navigate to="/doctor/verification" replace />
               }
@@ -230,7 +259,7 @@ function App() {
             <Route
               path="/delivery/dashboard"
               element={
-                !isDeliveryPartner ? <Navigate to="/staff-login" replace />
+                !isDeliveryPartner ? <Navigate to="/delivery/login" replace />
                   : deliveryVerified ? <DeliveryDashboard />
                   : <Navigate to="/delivery/pending" replace />
               }
@@ -238,7 +267,7 @@ function App() {
             <Route
               path="/delivery/history"
               element={
-                !isDeliveryPartner ? <Navigate to="/staff-login" replace />
+                !isDeliveryPartner ? <Navigate to="/delivery/login" replace />
                   : deliveryVerified ? <DeliveryHistoryPage />
                   : <Navigate to="/delivery/pending" replace />
               }
@@ -246,7 +275,7 @@ function App() {
             <Route
               path="/delivery/:id"
               element={
-                !isDeliveryPartner ? <Navigate to="/staff-login" replace />
+                !isDeliveryPartner ? <Navigate to="/delivery/login" replace />
                   : deliveryVerified ? <DeliveryDetailsPage />
                   : <Navigate to="/delivery/pending" replace />
               }
@@ -261,8 +290,8 @@ function App() {
             <Route path="/admin/settings"       element={requireRole(['ADMIN'], <Settings />)} />
 
             {/* Shared */}
-            <Route path="/profile"       element={isAuthenticated ? <Profile /> : <Navigate to="/login" replace />} />
-            <Route path="/notifications" element={isAuthenticated ? <Notifications /> : <Navigate to="/login" replace />} />
+            <Route path="/profile"       element={requireApprovedAccount(<Profile />)} />
+            <Route path="/notifications" element={requireApprovedAccount(<Notifications />)} />
 
           </Route>
 

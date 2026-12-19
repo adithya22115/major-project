@@ -61,6 +61,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> {
                     auth.requestMatchers("/").permitAll()
                             .requestMatchers("/uploads/**").permitAll()
+                            .requestMatchers("/api/auth/testing/switch-role").authenticated()
                             .requestMatchers("/api/auth/**").permitAll()
                             .requestMatchers("/api/files/**").permitAll()
                             .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/api-docs/**", "/v3/api-docs/**").permitAll()
@@ -91,6 +92,7 @@ public class SecurityConfig {
                             .requestMatchers("/api/users/2fa/**").authenticated()
                             .requestMatchers("/api/users/location").authenticated()
                             .requestMatchers("/api/health-assistant/**").permitAll()
+                            .requestMatchers("/api/work-assistant/**").authenticated()
                             .requestMatchers(HttpMethod.POST, "/api/doctor-appointments").authenticated()
                             .requestMatchers(HttpMethod.GET, "/api/doctor-appointments").authenticated()
                             .requestMatchers(HttpMethod.PUT, "/api/doctor-appointments/**").hasAnyRole("DOCTOR", "ADMIN")

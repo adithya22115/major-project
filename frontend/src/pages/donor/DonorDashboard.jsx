@@ -56,7 +56,7 @@ const DonorDashboard = () => {
           state: data.state || '',
           pincode: data.pincode || '',
         });
-      } catch (_err) {
+      } catch {
         toast.error('Failed to load your pickup address');
       }
     };

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useLocation, Link } from 'react-router-dom';
+import { useLocation, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { submitDoctorVerification, getMyDoctorVerification } from '../../services/doctorVerificationService';
 import { uploadFile } from '../../services/fileService';
@@ -15,8 +15,9 @@ const inputClass =
 const labelClass = 'block text-sm font-medium text-muted mb-1.5';
 
 const DoctorVerification = () => {
-  const { user, updateUserLocation } = useAuth();
+  const { user, updateUserLocation, refreshUser } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [existingVerification, setExistingVerification] = useState(null);
@@ -44,6 +45,11 @@ const DoctorVerification = () => {
     try {
       const data = await getMyDoctorVerification();
       setExistingVerification(data);
+      if (data?.status === 'APPROVED' && !user?.verified) {
+        await refreshUser();
+        navigate('/doctor/dashboard', { replace: true });
+        return;
+      }
       if (data.status === 'REJECTED') {
         setFormData({
           doctorName: data.doctorName || user?.name || '',
@@ -60,7 +66,7 @@ const DoctorVerification = () => {
           documentUrls: data.documentUrls || [],
         });
       }
-    } catch (_err) {
+    } catch {
       // No verification yet
     }
   };
@@ -75,7 +81,11 @@ const DoctorVerification = () => {
       const data = await getMyDoctorVerification();
       setExistingVerification(data);
       toast.success(`Current status: ${data.status}`);
-    } catch (_err) {
+      if (data?.status === 'APPROVED') {
+        await refreshUser();
+        navigate('/doctor/dashboard', { replace: true });
+      }
+    } catch {
       toast.error('Could not refresh status');
     } finally {
       setRefreshing(false);

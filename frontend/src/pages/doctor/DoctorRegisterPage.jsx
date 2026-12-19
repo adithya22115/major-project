@@ -167,7 +167,7 @@ const DoctorRegisterPage = () => {
           contactEmail: doctorData.contactEmail || formData.email,
           documentUrls: doctorData.documentUrls,
         });
-      } catch (_verErr) {
+      } catch {
         // Log error but proceed to show success
       }
 
@@ -481,7 +481,7 @@ const DoctorRegisterPage = () => {
             {/* Footer */}
             <div className="px-6 py-4 bg-surface2 border-t border-theme text-center text-xs text-muted">
               Already registered?{' '}
-              <Link to="/login" className="text-indigo-400 hover:underline font-semibold">
+              <Link to="/doctor/login" className="text-indigo-400 hover:underline font-semibold">
                 Sign in to Doctor Portal
               </Link>
             </div>

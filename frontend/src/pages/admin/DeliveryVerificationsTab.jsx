@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Truck, CheckCircle, Clock, XCircle, ShieldCheck, AlertCircle } from 'lucide-react';
+import { Truck, CheckCircle, Clock, XCircle, AlertCircle } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { getUsers, updateUserStatus } from '../../services/adminService';
 import LoadingSpinner from '../../components/common/LoadingSpinner';

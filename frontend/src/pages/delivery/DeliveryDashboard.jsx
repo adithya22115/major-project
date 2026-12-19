@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import { getAvailableDeliveries, acceptDelivery, getAssignedDeliveries, updateDeliveryStatus } from '../../services/deliveryService';
-import { ArrowRight, MapPin, Phone } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { ArrowRight, MapPin, Phone, Navigation } from 'lucide-react';
 
 const DeliveryDashboard = () => {
+  const { testingModeEnabled } = useAuth();
+  const navigate = useNavigate();
   const [available, setAvailable] = useState([]);
   const [assigned, setAssigned] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -53,9 +56,25 @@ const DeliveryDashboard = () => {
     try {
       await acceptDelivery(id);
       toast.success('Delivery accepted.');
-      await refresh();
+      navigate(`/delivery/${id}`);
     } catch (err) {
       toast.error(err.response?.status === 409 ? 'Another partner accepted this delivery first.' : 'Could not accept delivery.');
+      await refresh();
+    } finally {
+      setAccepting(null);
+    }
+  };
+
+  const handleSimulateConcurrentClaim = async (id) => {
+    setAccepting(id);
+    try {
+      const [first, second] = await Promise.allSettled([
+        acceptDelivery(id),
+        acceptDelivery(id),
+      ]);
+      const fulfilled = [first, second].filter((r) => r.status === 'fulfilled').length;
+      const conflicts = [first, second].filter((r) => r.status === 'rejected' && r.reason?.response?.status === 409).length;
+      toast.success(`Concurrent FCFS test complete: ${fulfilled} claim succeeded, ${conflicts} conflict(s) blocked.`);
       await refresh();
     } finally {
       setAccepting(null);
@@ -78,6 +97,11 @@ const DeliveryDashboard = () => {
   const telHref = (phone) => `tel:${String(phone).replace(/[^\d+]/g, '')}`;
   const place = (address, city, state, pincode) =>
     [address, city, state, pincode].filter(Boolean).join(', ');
+  const directionsUrl = (job) => {
+    const origin = place(job.pickupAddress, job.pickupCity, job.pickupState, job.pickupPincode);
+    const destination = place(job.destinationAddress, job.destinationCity, job.destinationState, job.destinationPincode);
+    return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&travelmode=driving`;
+  };
 
   if (loading) return <LoadingSpinner />;
   return (
@@ -85,7 +109,7 @@ const DeliveryDashboard = () => {
       <div className="flex justify-between items-center">
         <div>
           <h1 className="text-2xl font-bold text-primary">Delivery dashboard</h1>
-          <p className="text-muted">New jobs arrive automatically. Accept a job to see the full handoff details.</p>
+          <p className="text-muted">New jobs arrive automatically. Accept a job to view its details, open directions, and confirm pickup or arrival.</p>
         </div>
         <button onClick={refresh} className="px-3 py-2 rounded-lg border border-theme text-sm text-primary">Refresh</button>
       </div>
@@ -97,16 +121,28 @@ const DeliveryDashboard = () => {
             <div key={job.id} className="bg-surface border border-theme rounded-xl p-4 space-y-3">
               <div className="flex flex-wrap justify-between items-start gap-3">
                 <div>
-                  <p className="font-semibold text-primary">Delivery #{job.id}</p>
+                  <p className="font-semibold text-primary font-mono tabular-nums">Delivery #{job.id}</p>
                   <p className="text-xs text-subtle">{job.deliveryType.replaceAll('_', ' ')}</p>
                 </div>
-                <button
-                  disabled={accepting === job.id}
-                  onClick={() => handleAccept(job.id)}
-                  className="px-4 py-2 rounded-lg bg-blue-600 text-white disabled:opacity-50"
-                >
-                  {accepting === job.id ? 'Accepting...' : 'Accept'}
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  {testingModeEnabled && (
+                    <button
+                      type="button"
+                      disabled={accepting === job.id}
+                      onClick={() => handleSimulateConcurrentClaim(job.id)}
+                      className="px-3 py-2 rounded-lg border border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs font-semibold disabled:opacity-50"
+                    >
+                      Simulate Concurrent Claim
+                    </button>
+                  )}
+                  <button
+                    disabled={accepting === job.id}
+                    onClick={() => handleAccept(job.id)}
+                    className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium disabled:opacity-50 transition-colors"
+                  >
+                    {accepting === job.id ? 'Accepting...' : 'Accept'}
+                  </button>
+                </div>
               </div>
 
               {job.routeInstruction && (
@@ -152,15 +188,25 @@ const DeliveryDashboard = () => {
       <section className="space-y-3">
         <h2 className="text-lg font-semibold text-primary">My active deliveries</h2>
         {assigned.filter((job) => !['DELIVERED', 'CANCELLED'].includes(job.status)).map((job) => (
-          <div key={job.id} className="bg-surface border border-theme rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
-            <Link to={`/delivery/${job.id}`} className="min-w-0">
-              <p className="font-semibold text-primary">Delivery #{job.id}</p>
-              <p className="text-sm text-muted">{job.medicineName || job.deliveryType.replaceAll('_', ' ')} · {job.status.replaceAll('_', ' ')}</p>
-              <p className="text-xs text-subtle mt-1">
-                {job.pickupCity || 'Pickup'} <ArrowRight className="inline h-3 w-3" /> {job.destinationCity || 'Destination'}
-                {job.destinationContactPhone ? ` · ${job.destinationContactPhone}` : ''}
-              </p>
-            </Link>
+          <div key={job.id} className="bg-surface border border-theme rounded-xl p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Link to={`/delivery/${job.id}`} className="min-w-0">
+                <p className="font-semibold text-primary">Delivery #{job.id}</p>
+                <p className="text-sm text-muted">{job.medicineName || job.deliveryType.replaceAll('_', ' ')} · {job.status.replaceAll('_', ' ')}</p>
+                <p className="text-xs text-subtle mt-1">
+                  {job.pickupCity || 'Pickup'} <ArrowRight className="inline h-3 w-3" /> {job.destinationCity || 'Destination'}
+                  {job.destinationContactPhone ? ` · ${job.destinationContactPhone}` : ''}
+                </p>
+              </Link>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href={directionsUrl(job)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500/40 text-emerald-600 dark:text-emerald-400 text-xs font-semibold hover:bg-emerald-500/10"
+                >
+                  <Navigation className="h-3.5 w-3.5" /> Open directions
+                </a>
             {job.status === 'ASSIGNED' && (
               <button
                 onClick={() => handleAdvance(job.id, 'IN_TRANSIT')}
@@ -179,6 +225,8 @@ const DeliveryDashboard = () => {
                 {advancing === job.id ? 'Updating...' : 'Confirm Arrival'}
               </button>
             )}
+              </div>
+            </div>
           </div>
         ))}
       </section>

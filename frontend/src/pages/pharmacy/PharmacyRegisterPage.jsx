@@ -163,7 +163,7 @@ const PharmacyRegisterPage = () => {
           contactEmail: pharmacyData.contactEmail || formData.email,
           documentUrls: pharmacyData.documentUrls,
         });
-      } catch (_verErr) {
+      } catch {
         // Log error but proceed to show success
       }
 
@@ -467,7 +467,7 @@ const PharmacyRegisterPage = () => {
             {/* Footer */}
             <div className="px-6 py-4 bg-surface2 border-t border-theme text-center text-xs text-muted">
               Already registered?{' '}
-              <Link to="/login" className="text-emerald-400 hover:underline font-semibold">
+              <Link to="/pharmacy/login" className="text-emerald-400 hover:underline font-semibold">
                 Sign in to Pharmacist Portal
               </Link>
             </div>

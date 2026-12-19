@@ -24,7 +24,7 @@ const applyThemeToDoc = (value) => {
 
 export const ThemeProvider = ({ children }) => {
   const [theme, setThemeState] = useState(() => {
-    return localStorage.getItem('medicycle-theme') || 'system';
+    return localStorage.getItem('medicycle-theme') || 'light';
   });
 
   // Apply theme whenever it changes

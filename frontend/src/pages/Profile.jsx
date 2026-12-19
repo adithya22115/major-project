@@ -37,7 +37,7 @@ const Profile = () => {
         state: data.state || '',
         pincode: data.pincode || '',
       });
-    } catch (_err) {
+    } catch {
       setError('Failed to load profile data.');
     } finally {
       setLoading(false);

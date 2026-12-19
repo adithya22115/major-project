@@ -1,17 +1,19 @@
 package com.medicycle.controller;
 
-import com.medicycle.dto.request.GuestRegisterRequest;
 import com.medicycle.dto.request.LoginRequest;
 import com.medicycle.dto.request.RegisterRequest;
 import com.medicycle.dto.request.DeliveryPartnerRegistrationRequest;
+import com.medicycle.dto.request.RoleSwitchRequest;
 import com.medicycle.dto.response.AuthResponse;
 import com.medicycle.dto.response.EmailCheckResponse;
+import com.medicycle.security.UserPrincipal;
 import com.medicycle.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -101,13 +103,20 @@ public class AuthController {
         return ResponseEntity.ok(Map.of("message", "Password has been reset successfully"));
     }
 
-    @PostMapping("/guest-register")
-    public ResponseEntity<AuthResponse> guestRegister(@Valid @RequestBody GuestRegisterRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(authService.guestRegister(request));
-    }
-
     @GetMapping("/check-email")
     public ResponseEntity<EmailCheckResponse> checkEmail(@RequestParam("email") String email) {
         return ResponseEntity.ok(authService.checkEmail(email));
+    }
+
+    @GetMapping("/testing/status")
+    public ResponseEntity<Map<String, Boolean>> testingStatus() {
+        return ResponseEntity.ok(Map.of("enabled", authService.isRoleSwitchTestingEnabled()));
+    }
+
+    @PostMapping("/testing/switch-role")
+    public ResponseEntity<AuthResponse> switchTestingRole(
+            @Valid @RequestBody RoleSwitchRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(authService.switchTestingRole(request.getRole(), request.getVerified(), principal));
     }
 }

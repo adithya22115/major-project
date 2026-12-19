@@ -16,7 +16,7 @@ const MyRequests = () => {
       try {
         const data = await getRequests();
         setRequests(data);
-      } catch (_err) {
+      } catch {
         toast.error('Failed to load requests');
       } finally {
         setLoading(false);
