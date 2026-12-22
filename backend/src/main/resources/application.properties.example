@@ -54,6 +54,20 @@ app.cors.allowed-origins=http://localhost:*,http://127.0.0.1:*
 app.security.h2-console-enabled=false
 app.testing.role-switch.enabled=${APP_TESTING_ROLE_SWITCH_ENABLED:false}
 
+app.login.max-attempts=5
+app.login.lockout-duration-minutes=15
+app.rate-limit.login-capacity=10
+app.rate-limit.login-refill-per-minute=2
+app.rate-limit.auth-capacity=30
+app.rate-limit.auth-refill-per-minute=5
+app.password.min-length=8
+app.password.max-length=128
+app.password.require-uppercase=true
+app.password.require-lowercase=true
+app.password.require-digit=true
+app.password.require-special=true
+app.password.history-count=5
+
 # === TOKEN CLEANUP ===
 app.cleanup.token-cron=0 0 3 * * *
 app.cleanup.donation-expiry-cron=0 15 3 * * *

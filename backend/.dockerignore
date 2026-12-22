@@ -1,4 +1,5 @@
 target
+build
 uploads
 *.log
 src/main/resources/application.properties
