@@ -144,7 +144,7 @@ const Navbar = ({ showCommunityActions = false }) => {
   };
 
   const isAuthPage = [
-    '/login', '/staff-login', '/register', '/pharmacy-register', '/admin/login', '/pharmacy/login', '/doctor/login', '/donor/login', '/recipient/login', '/delivery/login', '/admin/forgot-password', '/pharmacy/forgot-password', '/doctor/forgot-password', '/donor/forgot-password', '/recipient/forgot-password', '/delivery/forgot-password',
+    '/staff-login', '/register', '/pharmacy-register', '/admin/login', '/pharmacy/login', '/doctor/login', '/donor/login', '/recipient/login', '/delivery/login', '/admin/forgot-password', '/pharmacy/forgot-password', '/doctor/forgot-password', '/donor/forgot-password', '/recipient/forgot-password', '/delivery/forgot-password',
     '/doctor-register', '/delivery/register', '/delivery-register', '/donor/register', '/recipient/register',
     '/delivery/pending', '/forgot-password', '/reset-password'
   ].some(path => location.pathname.startsWith(path));

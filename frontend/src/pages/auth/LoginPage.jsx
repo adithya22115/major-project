@@ -1,17 +1,10 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import Navbar from '../../components/common/Navbar';
 import { LogIn, ShieldCheck, Building2, Stethoscope, Loader2, Eye, EyeOff, Truck, Heart, Package } from 'lucide-react';
 
-const LoginPage = ({ staffOnly = false, defaultTab = null, roleOnly = false }) => {
-  const [searchParams] = useSearchParams();
-  const queryTab = roleOnly ? defaultTab : (searchParams.get('tab') || defaultTab);
-  const initialTab = queryTab && ['admin', 'pharmacy', 'doctor', 'delivery', 'donor', 'recipient'].includes(queryTab.toLowerCase())
-    ? queryTab.toLowerCase()
-    : (staffOnly ? 'doctor' : 'admin');
-
-  const [activeTab, setActiveTab] = useState(initialTab);
+const LoginPage = ({ role }) => {
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -22,23 +15,17 @@ const LoginPage = ({ staffOnly = false, defaultTab = null, roleOnly = false }) =
   const [code, setCode] = useState('');
   const navigate = useNavigate();
 
-  useEffect(() => {
-    if (queryTab && ['admin', 'pharmacy', 'doctor', 'delivery', 'donor', 'recipient'].includes(queryTab.toLowerCase())) {
-      setActiveTab(queryTab.toLowerCase());
-    }
-  }, [queryTab]);
-
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const isAdmin = activeTab === 'admin';
-  const isDoctor = activeTab === 'doctor';
-  const isPharmacy = activeTab === 'pharmacy';
-  const isDelivery = activeTab === 'delivery';
-  const isDonor = activeTab === 'donor';
-  const isRecipient = activeTab === 'recipient';
-  const forgotPasswordPath = `/${activeTab}/forgot-password`;
+  const isAdmin = role === 'admin';
+  const isDoctor = role === 'doctor';
+  const isPharmacy = role === 'pharmacy';
+  const isDelivery = role === 'delivery';
+  const isDonor = role === 'donor';
+  const isRecipient = role === 'recipient';
+  const forgotPasswordPath = `/${role}/forgot-password`;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -58,25 +45,21 @@ const LoginPage = ({ staffOnly = false, defaultTab = null, roleOnly = false }) =
       const userRole = loggedUser?.role;
       const isVerified = loggedUser?.verified;
 
-      if (staffOnly && !['DOCTOR', 'PHARMACY', 'ADMIN', 'DELIVERY_PARTNER'].includes(userRole)) {
-        logout();
-        throw new Error('Staff Login is only for doctors, pharmacists, delivery partners, and administrators.');
-      }
       if (isAdmin && userRole !== 'ADMIN') {
         logout();
-        throw new Error('This login tab is for administrator accounts only.');
+        throw new Error('This login page is for administrator accounts only.');
       }
       if (isDoctor && userRole !== 'DOCTOR') {
         logout();
-        throw new Error('This login tab is for doctor accounts only. Please use the appropriate tab.');
+        throw new Error('This login page is for doctor accounts only.');
       }
       if (isPharmacy && userRole !== 'PHARMACY') {
         logout();
-        throw new Error('This login tab is for pharmacy accounts only. Please use the appropriate tab.');
+        throw new Error('This login page is for pharmacy accounts only.');
       }
       if (isDelivery && userRole !== 'DELIVERY_PARTNER') {
         logout();
-        throw new Error('This login tab is for delivery partner accounts only. Please use the appropriate tab.');
+        throw new Error('This login page is for delivery partner accounts only.');
       }
       if (isDonor && userRole !== 'DONOR') {
         logout();
@@ -154,64 +137,6 @@ const LoginPage = ({ staffOnly = false, defaultTab = null, roleOnly = false }) =
                   : isDonor ? 'Sign in to manage your donations' : 'Sign in to find and request medicines'}
               </p>
             </div>
-
-            {/* Tab Switcher */}
-            {!roleOnly && !needsCode && <div className="flex border-b border-theme overflow-x-auto">
-              <button
-                type="button"
-                onClick={() => { setActiveTab('admin'); setError(''); setFormData({ email: '', password: '' }); }}
-                className={`flex-1 min-w-[70px] py-3 text-xs sm:text-sm font-semibold text-center transition-colors ${
-                  isAdmin
-                    ? 'text-slate-900 dark:text-slate-200 border-b-2 border-slate-700 dark:border-slate-400 bg-surface2/60'
-                    : 'text-muted hover:text-primary'
-                }`}
-              >
-                <ShieldCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4 inline mr-1 -mt-0.5" />
-                Admin
-              </button>
-              <button
-                type="button"
-                onClick={() => { setActiveTab('pharmacy'); setError(''); setFormData({ email: '', password: '' }); }}
-                className={`flex-1 min-w-[80px] py-3 text-xs sm:text-sm font-semibold text-center transition-colors ${
-                  isPharmacy
-                    ? 'text-emerald-700 dark:text-emerald-400 border-b-2 border-emerald-600 dark:border-emerald-400 bg-surface2/60'
-                    : 'text-muted hover:text-primary'
-                }`}
-              >
-                <Building2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 inline mr-1 -mt-0.5" />
-                Pharmacist
-              </button>
-              <button
-                type="button"
-                onClick={() => { setActiveTab('doctor'); setError(''); setFormData({ email: '', password: '' }); }}
-                className={`flex-1 min-w-[70px] py-3 text-xs sm:text-sm font-semibold text-center transition-colors ${
-                  isDoctor
-                    ? 'text-indigo-700 dark:text-indigo-400 border-b-2 border-indigo-600 dark:border-indigo-400 bg-surface2/60'
-                    : 'text-muted hover:text-primary'
-                }`}
-              >
-                <Stethoscope className="h-3.5 w-3.5 sm:h-4 sm:w-4 inline mr-1 -mt-0.5" />
-                Doctor
-              </button>
-              <button
-                type="button"
-                onClick={() => { setActiveTab('delivery'); setError(''); setFormData({ email: '', password: '' }); }}
-                className={`flex-1 min-w-[80px] py-3 text-xs sm:text-sm font-semibold text-center transition-colors ${
-                  isDelivery
-                    ? 'text-cyan-700 dark:text-cyan-400 border-b-2 border-cyan-600 dark:border-cyan-400 bg-surface2/60'
-                    : 'text-muted hover:text-primary'
-                }`}
-              >
-                <Truck className="h-3.5 w-3.5 sm:h-4 sm:w-4 inline mr-1 -mt-0.5" />
-                Delivery
-              </button>
-              <button type="button" onClick={() => { setActiveTab('donor'); setError(''); setFormData({ email: '', password: '' }); }} className={`flex-1 min-w-[75px] py-3 text-xs sm:text-sm font-semibold text-center transition-colors ${isDonor ? 'text-emerald-700 dark:text-emerald-400 border-b-2 border-emerald-600 bg-surface2/60' : 'text-muted hover:text-primary'}`}>
-                <Heart className="h-3.5 w-3.5 inline mr-1 -mt-0.5" />Donor
-              </button>
-              <button type="button" onClick={() => { setActiveTab('recipient'); setError(''); setFormData({ email: '', password: '' }); }} className={`flex-1 min-w-[85px] py-3 text-xs sm:text-sm font-semibold text-center transition-colors ${isRecipient ? 'text-blue-700 dark:text-blue-400 border-b-2 border-blue-600 bg-surface2/60' : 'text-muted hover:text-primary'}`}>
-                <Package className="h-3.5 w-3.5 inline mr-1 -mt-0.5" />Recipient
-              </button>
-            </div>}
 
             {/* Card Body */}
             <div className="p-8">

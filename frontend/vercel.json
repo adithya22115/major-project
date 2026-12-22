@@ -9,7 +9,7 @@
       "destination": "https://medicycle-api-6qzh.onrender.com/uploads/:path*"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!login/?$).*)",
       "destination": "/index.html"
     }
   ]

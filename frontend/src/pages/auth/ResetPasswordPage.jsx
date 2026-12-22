@@ -1,12 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useSearchParams, useNavigate } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import Navbar from '../../components/common/Navbar';
 import { KeyRound, Eye, EyeOff, Loader2, ArrowLeft, CheckCircle, AlertTriangle } from 'lucide-react';
 import api from '../../services/api';
 
 const ResetPasswordPage = () => {
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
   const token = searchParams.get('token');
 
   const [formData, setFormData] = useState({ newPassword: '', confirmPassword: '' });
@@ -104,14 +103,15 @@ const ResetPasswordPage = () => {
                   </div>
                   <h3 className="text-lg font-semibold text-primary">Password Reset Successful</h3>
                   <p className="text-sm text-muted">
-                    Your password has been updated. You can now sign in with your new password.
+                    Your password has been updated. Choose your role under Login Pages on the homepage to sign in.
                   </p>
-                  <button
-                    onClick={() => navigate('/login')}
+                  <Link
+                    to="/"
+                    replace
                     className="w-full flex justify-center items-center gap-2 py-3 px-4 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition-all shadow-md shadow-emerald-600/20"
                   >
-                    Go to Login
-                  </button>
+                    Go to homepage
+                  </Link>
                 </div>
               ) : (
                 <>
@@ -200,15 +200,16 @@ const ResetPasswordPage = () => {
               )}
             </div>
 
-            {/* Card Footer */}
-            <div className="bg-surface2/50 px-8 py-5 border-t border-theme text-center">
-              <p className="text-sm text-muted">
-                <Link to="/login" className="font-semibold text-emerald-500 hover:text-emerald-400 inline-flex items-center gap-1">
-                  <ArrowLeft className="h-3 w-3" />
-                  Back to Login
-                </Link>
-              </p>
-            </div>
+            {!success && (
+              <div className="bg-surface2/50 px-8 py-5 border-t border-theme text-center">
+                <p className="text-sm text-muted">
+                  <Link to="/" className="font-semibold text-emerald-500 hover:text-emerald-400 inline-flex items-center gap-1">
+                    <ArrowLeft className="h-3 w-3" />
+                    Back to homepage
+                  </Link>
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </div>

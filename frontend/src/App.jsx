@@ -51,11 +51,12 @@ const Settings = lazy(() => import('./pages/admin/Settings'));
 const Profile = lazy(() => import('./pages/Profile'));
 const Notifications = lazy(() => import('./pages/Notifications'));
 
+const loginRoles = ['donor', 'recipient', 'doctor', 'pharmacy', 'admin', 'delivery'];
+
 function SignInRedirect() {
   const { pathname } = useLocation();
   const role = pathname.split('/')[1]?.toLowerCase();
-  const rolePaths = ['donor', 'recipient', 'doctor', 'pharmacy', 'admin', 'delivery'];
-  return <Navigate to={rolePaths.includes(role) ? `/${role}/login` : '/login'} replace />;
+  return <Navigate to={loginRoles.includes(role) ? `/${role}/login` : '/'} replace />;
 }
 
 function App() {
@@ -134,12 +135,9 @@ function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/landing" element={<LandingPage />} />
 
-          <Route path="/login" element={<LoginPage defaultTab="donor" />} />
-          <Route path="/admin/login" element={<LoginPage defaultTab="admin" roleOnly />} />
-          <Route path="/pharmacy/login" element={<LoginPage defaultTab="pharmacy" roleOnly />} />
-          <Route path="/doctor/login" element={<LoginPage defaultTab="doctor" roleOnly />} />
-          <Route path="/donor/login" element={<LoginPage defaultTab="donor" roleOnly />} />
-          <Route path="/recipient/login" element={<LoginPage defaultTab="recipient" roleOnly />} />
+          {loginRoles.map(role => (
+            <Route key={role} path={`/${role}/login`} element={<LoginPage key={role} role={role} />} />
+          ))}
           <Route
             path="/staff-login"
             element={
@@ -183,7 +181,7 @@ function App() {
             element={<PharmacyRegisterPage />}
           />
 
-          {/* ─── Delivery Partner Registration & Login ─── */}
+          {/* ─── Delivery Partner Registration ─── */}
           <Route
             path="/delivery/register"
             element={<DeliveryPartnerRegisterPage />}
@@ -191,10 +189,6 @@ function App() {
           <Route
             path="/delivery-register"
             element={<DeliveryPartnerRegisterPage />}
-          />
-          <Route
-            path="/delivery/login"
-            element={<LoginPage defaultTab="delivery" roleOnly />}
           />
           {/* Pending approval — accessible before Layout (unverified partner lands here) */}
           <Route

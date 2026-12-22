@@ -14,14 +14,14 @@ const getRoleLoginPath = () => {
       ADMIN: '/admin/login', PHARMACY: '/pharmacy/login', DOCTOR: '/doctor/login',
       DELIVERY_PARTNER: '/delivery/login', DONOR: '/donor/login', RECIPIENT: '/recipient/login',
     };
-    return paths[role] || '/login';
+    return paths[role] || '/';
   } catch {
-    return '/login';
+    return '/';
   }
 };
 
 const isAuthPage = (path) => [
-  '/login', '/admin/login', '/pharmacy/login', '/doctor/login', '/delivery/login',
+  '/admin/login', '/pharmacy/login', '/doctor/login', '/delivery/login',
   '/donor/login', '/recipient/login', '/register', '/donor/register', '/recipient/register',
   '/admin/forgot-password', '/pharmacy/forgot-password', '/doctor/forgot-password',
   '/delivery/forgot-password', '/donor/forgot-password', '/recipient/forgot-password',

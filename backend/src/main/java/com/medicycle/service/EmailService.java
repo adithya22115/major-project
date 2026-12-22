@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.Locale;
 import java.util.Properties;
 
 @Slf4j
@@ -103,18 +104,18 @@ public class EmailService {
     public void sendAccountVerificationStatusEmail(
             String to, String name, String roleName, boolean accepted, String remarks) {
 
-        String roleDisplay = "User";
-        if ("DOCTOR".equalsIgnoreCase(roleName)) {
-            roleDisplay = "Doctor";
-        } else if ("PHARMACY".equalsIgnoreCase(roleName)) {
-            roleDisplay = "Pharmacy";
-        } else if ("DONOR".equalsIgnoreCase(roleName)) {
-            roleDisplay = "Donor";
-        } else if ("RECIPIENT".equalsIgnoreCase(roleName)) {
-            roleDisplay = "Recipient";
-        }
-
-        String loginUrl = baseUrl + "/login";
+        String role = roleName == null ? "" : roleName.toLowerCase(Locale.ROOT);
+        String portal = switch (role) {
+            case "admin", "doctor", "pharmacy", "donor", "recipient" -> role;
+            case "delivery_partner" -> "delivery";
+            default -> "";
+        };
+        String roleDisplay = switch (portal) {
+            case "" -> "User";
+            case "delivery" -> "Delivery Partner";
+            default -> Character.toUpperCase(portal.charAt(0)) + portal.substring(1);
+        };
+        String loginUrl = baseUrl.replaceFirst("/+$", "") + (portal.isEmpty() ? "/" : "/" + portal + "/login");
         String subject;
         String body;
 
