@@ -1,5 +1,5 @@
 import UploadPreview from '../../components/common/UploadPreview';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { getAvailableDonations, findNearestLocations } from '../../services/donationService';
@@ -25,13 +25,11 @@ const MedicinePool = () => {
 
   const [nearestData, setNearestData] = useState(null);
   const [locationLoading, setLocationLoading] = useState(false);
-  const searchTimerRef = useRef(null);
-  const nearestAbortRef = useRef(null);
 
   const userCity = user?.city || '';
   const userState = user?.state || '';
-  const userLat = user?.latitude || null;
-  const userLng = user?.longitude || null;
+  const userLat = user?.latitude ?? null;
+  const userLng = user?.longitude ?? null;
 
   useEffect(() => {
     let cancelled = false;
@@ -50,40 +48,40 @@ const MedicinePool = () => {
     return () => { cancelled = true; };
   }, []);
 
-  const fetchNearestForMedicine = async (query) => {
-    if (!query || !userLat) {
-      setNearestData(null);
-      return;
-    }
-    if (nearestAbortRef.current) nearestAbortRef.current.abort();
-    const controller = new AbortController();
-    nearestAbortRef.current = controller;
-
-    setLocationLoading(true);
-    setNearestData(null);
-    try {
-      const lowerQuery = query.toLowerCase();
-      const match = donations.find(d => d.medicineName?.toLowerCase() === lowerQuery)
-        || donations.find(d => d.medicineName?.toLowerCase().includes(lowerQuery));
-      if (match && match.medicineId) {
-        const result = await findNearestLocations(match.medicineId, userLat, userLng, userCity || undefined, userState || undefined);
-        if (!controller.signal.aborted && result.nearestLocations && result.nearestLocations.length > 0) {
-          setNearestData(result);
-        }
-      }
-    } catch {
-      if (!controller.signal.aborted) setNearestData(null);
-    } finally {
-      if (!controller.signal.aborted) setLocationLoading(false);
-    }
-  };
-
+  const query = searchTerm.trim().toLowerCase();
   const filteredDonations = donations.filter(d => {
-    const name = d.medicineName?.toLowerCase() || '';
-    const matchesSearch = name.includes(searchTerm.toLowerCase());
-    const matchesCategory = categoryFilter ? d.medicineCategory === categoryFilter : true;
+    const matchesSearch = d.medicineName?.toLowerCase().includes(query);
+    const matchesCategory = !categoryFilter || d.medicineCategory === categoryFilter;
     return matchesSearch && matchesCategory;
   });
+
+  const match = filteredDonations.find(d => d.medicineName?.toLowerCase() === query)
+    ?? filteredDonations[0];
+  const nearbyMedicineId = query && match?.medicineId;
+
+  useEffect(() => {
+    setNearestData(null);
+    setLocationLoading(false);
+    if (!nearbyMedicineId || userLat == null || userLng == null) return;
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setLocationLoading(true);
+      try {
+        const result = await findNearestLocations(nearbyMedicineId, userLat, userLng, userCity || undefined, userState || undefined);
+        if (!cancelled && result.nearestLocations?.length) setNearestData(result);
+      } catch {
+        // The pool stays usable if the optional directions lookup is unavailable.
+        if (!cancelled) setNearestData(null);
+      } finally {
+        if (!cancelled) setLocationLoading(false);
+      }
+    }, 600);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [nearbyMedicineId, userCity, userLat, userLng, userState]);
 
   const totalPages = Math.ceil(filteredDonations.length / itemsPerPage);
   const currentDonations = filteredDonations.slice(
@@ -94,27 +92,6 @@ const MedicinePool = () => {
   const handleSearchChange = (val) => {
     setSearchTerm(val);
     setCurrentPage(1);
-    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
-
-    const lower = val.trim().toLowerCase();
-    if (!lower) {
-      setNearestData(null);
-      return;
-    }
-
-    const newFiltered = donations.filter(d => {
-      const name = d.medicineName?.toLowerCase() || '';
-      const matchesCategory = categoryFilter ? d.medicineCategory === categoryFilter : true;
-      return name.includes(lower) && matchesCategory;
-    });
-
-    if (newFiltered.length === 0 && userLat) {
-      searchTimerRef.current = setTimeout(() => {
-        fetchNearestForMedicine(val.trim());
-      }, 600);
-    } else {
-      setNearestData(null);
-    }
   };
 
   const handleCategoryChange = (e) => {
@@ -133,7 +110,7 @@ const MedicinePool = () => {
 
   const isExpiringSoon = (expiryDate) => {
     if (!expiryDate) return false;
-    const exp = new Date(expiryDate);
+    const exp = new Date(`${expiryDate}T23:59:59`);
     const now = new Date();
     const diffDays = (exp - now) / (1000 * 60 * 60 * 24);
     return diffDays <= 90 && diffDays > 0;
@@ -141,7 +118,7 @@ const MedicinePool = () => {
 
   const isExpired = (expiryDate) => {
     if (!expiryDate) return false;
-    return new Date(expiryDate) < new Date();
+    return new Date(`${expiryDate}T23:59:59`) < new Date();
   };
 
   if (loading) return <LoadingSpinner />;
@@ -152,9 +129,7 @@ const MedicinePool = () => {
         <div>
           <h1 className="text-2xl font-bold text-primary">Medicine Pool</h1>
           <p className="text-muted mt-1">
-            {userCity
-              ? `Showing medicines available in ${userCity}${userState ? ', ' + userState : ''}`
-              : 'Browse and request available medicines donated by the community.'}
+            Browse medicines in stock. Quantities reflect current reservations.
           </p>
         </div>
         {userCity && (
@@ -274,19 +249,13 @@ const MedicinePool = () => {
       {filteredDonations.length === 0 ? (
         <EmptyState
           title={searchTerm ? `No "${searchTerm}" found` : 'No medicines found'}
-          description={
-            nearestData && nearestData.nearestLocations && nearestData.nearestLocations.length > 0
-              ? 'Check the nearby location above for this medicine.'
-              : searchTerm
-                ? 'No approved donations match your search. Try broadening your search or check back later.'
-                : 'We couldn\'t find any medicines matching your search criteria.'
-          }
+          description={searchTerm || categoryFilter
+            ? 'No medicines in stock match your search. Try broadening your search or check back later.'
+            : 'Medicines appear here once a pharmacy confirms receipt. Please check back later.'}
           icon={Package}
-          action={
-            nearestData && nearestData.nearestLocations && nearestData.nearestLocations.length > 0
-              ? { label: 'View Nearby Directions', onClick: () => window.scrollTo({ top: 0, behavior: 'smooth' }) }
-              : { label: 'Clear Filters', onClick: () => { setSearchTerm(''); setCategoryFilter(''); } }
-          }
+          action={searchTerm || categoryFilter
+            ? { label: 'Clear Filters', onClick: () => { handleSearchChange(''); setCategoryFilter(''); } }
+            : undefined}
         />
       ) : (
         <>
@@ -324,7 +293,7 @@ const MedicinePool = () => {
                     {donation.medicineName}
                   </h3>
                   <p className="text-sm font-medium text-muted mb-2">
-                    {donation.medicineDosage || ''} • Qty: {donation.quantity}
+                    {donation.medicineDosage && `${donation.medicineDosage} • `}{donation.quantity} available in this batch
                   </p>
 
                   {donation.city && (
@@ -339,26 +308,23 @@ const MedicinePool = () => {
                       {isExpired(donation.expiryDate) ? (
                         <span className="text-red-400">Expired</span>
                       ) : isExpiringSoon(donation.expiryDate) ? (
-                        <span className="text-amber-400">Expires {new Date(donation.expiryDate).toLocaleDateString()}</span>
+                        <span className="text-amber-400">Expires {new Date(`${donation.expiryDate}T00:00:00`).toLocaleDateString()}</span>
                       ) : (
-                        <span className="text-muted">Exp: {new Date(donation.expiryDate).toLocaleDateString()}</span>
+                        <span className="text-muted">Exp: {new Date(`${donation.expiryDate}T00:00:00`).toLocaleDateString()}</span>
                       )}
                     </div>
                   )}
 
-                  {donation.remarks && (
-                    <p className="text-xs text-muted line-clamp-2 mt-2">{donation.remarks}</p>
-                  )}
                 </div>
 
                 <div className="px-6 py-4 bg-surface2/50 border-t border-theme flex gap-2">
                   <Link
-                    to={`/recipient/medicines/${donation.medicineId || donation.id}`}
+                    to={`/recipient/medicines/${donation.medicineId}`}
                     className="flex-1 text-center py-2.5 px-4 border border-blue-500/50 rounded-lg text-sm font-medium text-blue-400 bg-surface hover:bg-blue-500/10 transition-colors"
                   >
                     View & Request
                   </Link>
-                  {donation.latitude && donation.longitude && (
+                  {donation.latitude != null && donation.longitude != null && (
                     <a
                       href={`https://www.google.com/maps/dir/?api=1&origin=${userLat && userLng ? userLat + ',' + userLng : encodeURIComponent(userCity || '')}&destination=${donation.latitude},${donation.longitude}&travelmode=driving`}
                       target="_blank"

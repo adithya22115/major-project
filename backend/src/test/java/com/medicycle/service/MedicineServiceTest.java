@@ -29,6 +29,7 @@ class MedicineServiceTest {
     @Mock private MedicineRepository medicineRepository;
     @Mock private UserRepository userRepository;
     @Mock private AuditService auditService;
+    @Mock private MedicineAvailabilityService availabilityService;
 
     @InjectMocks private MedicineService medicineService;
 
@@ -71,7 +72,9 @@ class MedicineServiceTest {
     void getMedicineById_shouldReturnMedicine_whenExists() {
         when(medicineRepository.findById(1L)).thenReturn(Optional.of(testMedicine));
 
+        when(availabilityService.getRequestableQuantity(1L)).thenReturn(7);
         MedicineResponse result = medicineService.getMedicineById(1L);
+        assertEquals(7, result.getAvailableQuantity());
 
         assertNotNull(result);
         assertEquals("Paracetamol", result.getMedicineName());

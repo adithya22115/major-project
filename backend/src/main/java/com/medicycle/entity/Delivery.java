@@ -154,7 +154,7 @@ public class Delivery {
         } else if (status != DeliveryStatus.AVAILABLE) {
             throw new IllegalStateException("New deliveries must start in AVAILABLE status");
         }
-        validateAndPrepare();
+        validateAndPrepare(true);
         LocalDateTime now = LocalDateTime.now();
         createdAt = now;
         updatedAt = now;
@@ -162,11 +162,11 @@ public class Delivery {
 
     @PreUpdate
     protected void onUpdate() {
-        validateAndPrepare();
+        validateAndPrepare(false);
         updatedAt = LocalDateTime.now();
     }
 
-    private void validateAndPrepare() {
+    private void validateAndPrepare(boolean creating) {
         if (deliveryType == null) {
             throw new IllegalStateException("Delivery type is required");
         }
@@ -187,7 +187,9 @@ public class Delivery {
                 && !Boolean.TRUE.equals(receiptRejected)) {
             throw new IllegalStateException("Donor-to-pharmacy deliveries require an approved donation");
         }
-        if (!donorToPharmacy && medicineRequest.getStatus() != RequestStatus.APPROVED) {
+        // Dispensing can complete a request while its delivery is still in progress.
+        if (!donorToPharmacy && medicineRequest.getStatus() != RequestStatus.APPROVED
+                && (creating || medicineRequest.getStatus() != RequestStatus.COMPLETED)) {
             throw new IllegalStateException("Pharmacy-to-recipient deliveries require an approved medicine request");
         }
 

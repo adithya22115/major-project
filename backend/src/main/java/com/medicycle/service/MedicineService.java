@@ -23,6 +23,7 @@ public class MedicineService {
     private final MedicineRepository medicineRepository;
     private final UserRepository userRepository;
     private final AuditService auditService;
+    private final MedicineAvailabilityService availabilityService;
 
     @Transactional(readOnly = true)
     public List<MedicineResponse> getAllMedicines() {
@@ -44,7 +45,9 @@ public class MedicineService {
     public MedicineResponse getMedicineById(Long id) {
         Medicine medicine = medicineRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Medicine not found: " + id));
-        return DtoMapper.toMedicineResponse(medicine);
+        MedicineResponse response = DtoMapper.toMedicineResponse(medicine);
+        response.setAvailableQuantity(availabilityService.getRequestableQuantity(id));
+        return response;
     }
 
     @Transactional

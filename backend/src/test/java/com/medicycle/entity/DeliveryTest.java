@@ -50,6 +50,26 @@ class DeliveryTest {
     }
 
     @Test
+    void dispensingAllowsAnExistingDeliveryToContinueButCannotStartAnother() {
+        MedicineRequest request = MedicineRequest.builder().id(21L).status(RequestStatus.APPROVED).build();
+        Delivery delivery = Delivery.builder()
+                .deliveryType(DeliveryType.PHARMACY_TO_RECIPIENT)
+                .medicineRequest(request)
+                .pickupAddress("Pharmacy address")
+                .destinationAddress("Recipient address")
+                .build();
+        delivery.onCreate();
+        request.setStatus(RequestStatus.COMPLETED);
+        assertThrows(IllegalStateException.class, delivery::onCreate);
+        delivery.setStatus(DeliveryStatus.IN_TRANSIT);
+        delivery.setPickedUpAt(java.time.LocalDateTime.now());
+        assertDoesNotThrow(delivery::onUpdate);
+        delivery.setStatus(DeliveryStatus.DELIVERED);
+        delivery.setDeliveredAt(java.time.LocalDateTime.now());
+        assertDoesNotThrow(delivery::onUpdate);
+    }
+
+    @Test
     void sourceMustMatchDeliveryType() {
         Delivery delivery = Delivery.builder()
                 .deliveryType(DeliveryType.DONOR_TO_PHARMACY)

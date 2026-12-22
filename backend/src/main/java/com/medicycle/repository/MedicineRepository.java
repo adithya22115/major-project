@@ -16,7 +16,7 @@ public interface MedicineRepository extends JpaRepository<Medicine, Long> {
     List<Medicine> findByMedicineNameContainingIgnoreCase(String name);
     Page<Medicine> findAllByOrderByIdDesc(Pageable pageable);
 
-    /** Serializes inventory registration for the same medicine during receipt confirmation. */
+    /** Serializes stock changes for the same medicine, even before its first inventory row exists. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT m FROM Medicine m WHERE m.id = :id")
     Optional<Medicine> findByIdForUpdate(@Param("id") Long id);

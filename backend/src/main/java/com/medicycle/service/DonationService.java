@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -40,6 +41,7 @@ public class DonationService {
     private final MedicineImageRepository imageRepository;
     private final NotificationService notificationService;
     private final AuditService auditService;
+    private final MedicineAvailabilityService availabilityService;
 
     @Transactional
     public DonationResponse createDonation(DonationRequest request, Long donorId) {
@@ -153,24 +155,45 @@ public class DonationService {
     }
 
     @Transactional(readOnly = true)
-    public List<DonationResponse> getAvailableDonationsByCity(String city) {
-        return donationRepository.findByStatusAndCityIgnoreCase(DonationStatus.APPROVED, city).stream()
-                .map(d -> DtoMapper.toDonationResponse(d, getImageUrls(d.getId())))
+    public List<DonationResponse> getAvailableDonations(String city, String state) {
+        List<DonationResponse> entries = availabilityService.getAvailableLots(null).stream()
+                .map(this::poolEntry)
+                .filter(d -> city == null || city.isBlank() || city.equalsIgnoreCase(d.getCity()))
+                .filter(d -> state == null || state.isBlank() || state.equalsIgnoreCase(d.getState()))
                 .toList();
+        if (entries.isEmpty()) return entries;
+
+        var ids = entries.stream().map(DonationResponse::getId).toList();
+        var images = imageRepository.findByDonationIdIn(ids).stream()
+                .collect(Collectors.groupingBy(image -> image.getDonation().getId(),
+                        Collectors.mapping(MedicineImage::getImageUrl, Collectors.toList())));
+        entries.forEach(entry -> entry.setImageUrls(images.getOrDefault(entry.getId(), List.of())));
+        return entries;
     }
 
-    @Transactional(readOnly = true)
-    public List<DonationResponse> getAvailableDonationsByState(String state) {
-        return donationRepository.findByStatusAndStateIgnoreCase(DonationStatus.APPROVED, state).stream()
-                .map(d -> DtoMapper.toDonationResponse(d, getImageUrls(d.getId())))
-                .toList();
-    }
-
-    @Transactional(readOnly = true)
-    public List<DonationResponse> getAllAvailableDonations() {
-        return donationRepository.findByStatus(DonationStatus.APPROVED).stream()
-                .map(d -> DtoMapper.toDonationResponse(d, getImageUrls(d.getId())))
-                .toList();
+    private DonationResponse poolEntry(MedicineAvailabilityService.AvailableLot lot) {
+        MedicineDonation donation = lot.donation();
+        Medicine medicine = donation.getMedicine();
+        User pharmacy = lot.pharmacy();
+        // Pool entries describe the medicine and its pickup location. Donor contact and QR
+        // details belong only on the donation management screens.
+        return DonationResponse.builder()
+                .id(donation.getId())
+                .medicineId(medicine.getId())
+                .medicineName(medicine.getMedicineName())
+                .medicineCategory(medicine.getCategory())
+                .medicineDosage(medicine.getDosage())
+                .quantity(lot.quantity())
+                .expiryDate(donation.getExpiryDate())
+                .condition(donation.getCondition())
+                .status(donation.getStatus())
+                .createdAt(donation.getCreatedAt())
+                .city(pharmacy != null ? pharmacy.getCity() : donation.getCity())
+                .state(pharmacy != null ? pharmacy.getState() : donation.getState())
+                .pincode(pharmacy != null ? pharmacy.getPincode() : null)
+                .latitude(pharmacy != null ? pharmacy.getLatitude() : null)
+                .longitude(pharmacy != null ? pharmacy.getLongitude() : null)
+                .build();
     }
 
     @Transactional(readOnly = true)
@@ -185,20 +208,15 @@ public class DonationService {
         Medicine medicine = medicineRepository.findById(medicineId)
                 .orElseThrow(() -> new ResourceNotFoundException("Medicine not found: " + medicineId));
 
-        boolean availableInCity = false;
-        if (city != null && !city.isBlank()) {
-            availableInCity = donationRepository.findByStatusAndCityIgnoreCase(DonationStatus.APPROVED, city)
-                    .stream().anyMatch(d -> d.getMedicine().getId().equals(medicineId));
-        }
-
-        List<MedicineDonation> allApproved = donationRepository.findByStatus(DonationStatus.APPROVED)
-                .stream()
-                .filter(d -> d.getMedicine().getId().equals(medicineId))
-                .filter(d -> d.getLatitude() != null && d.getLongitude() != null)
+        List<DonationResponse> available = availabilityService.getAvailableLots(medicineId).stream()
+                .map(this::poolEntry)
                 .toList();
+        boolean availableInCity = city != null && !city.isBlank()
+                && available.stream().anyMatch(d -> city.equalsIgnoreCase(d.getCity()));
 
         Map<String, NearestLocationResponse.LocationAvailability> locationMap = new LinkedHashMap<>();
-        for (MedicineDonation d : allApproved) {
+        for (DonationResponse d : available) {
+            if (d.getLatitude() == null || d.getLongitude() == null) continue;
             String locCity = d.getCity();
             if (locCity == null || locCity.isBlank()) continue;
 

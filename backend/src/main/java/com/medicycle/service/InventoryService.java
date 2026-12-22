@@ -22,6 +22,7 @@ public class InventoryService {
 
     private final InventoryRepository inventoryRepository;
     private final MedicineRepository medicineRepository;
+    private final MedicineAvailabilityService availabilityService;
 
     @Transactional(readOnly = true)
     public List<InventoryResponse> getAllInventory() {
@@ -39,8 +40,10 @@ public class InventoryService {
                 .totalPages(page.getTotalPages()).last(page.isLast()).build();
     }
 
-    @Transactional
-    public Inventory getOrCreateInventory(Medicine medicine) {
+    private Inventory getOrCreateInventory(Medicine source) {
+        // All inventory changes for a medicine must take the same lock, including the first receipt.
+        Medicine medicine = medicineRepository.findByIdForUpdate(source.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Medicine not found: " + source.getId()));
         return inventoryRepository.findByMedicine(medicine)
                 .orElseGet(() -> inventoryRepository.save(Inventory.builder()
                         .medicine(medicine)
@@ -68,9 +71,7 @@ public class InventoryService {
         if (quantity <= 0) {
             throw new IllegalArgumentException("Received quantity must be greater than zero");
         }
-        Medicine locked = medicineRepository.findByIdForUpdate(medicine.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Medicine not found: " + medicine.getId()));
-        Inventory inventory = getOrCreateInventory(locked);
+        Inventory inventory = getOrCreateInventory(medicine);
         inventory.setAvailableQuantity(inventory.getAvailableQuantity() + quantity);
         inventoryRepository.save(inventory);
         return inventory.getAvailableQuantity();
@@ -85,9 +86,15 @@ public class InventoryService {
 
     @Transactional
     public void reserveQuantity(Medicine medicine, int quantity) {
+        if (quantity < 1) {
+            throw new IllegalArgumentException("Quantity must be at least 1");
+        }
         Inventory inventory = getOrCreateInventory(medicine);
-        if (inventory.getAvailableQuantity() < quantity) {
-            throw new IllegalStateException("Insufficient available quantity for " + medicine.getMedicineName());
+        int available = availabilityService.getRequestableQuantity(medicine.getId());
+        if (available < quantity) {
+            throw new IllegalStateException(available == 0
+                    ? "This medicine is out of stock."
+                    : "Only " + available + " available. Please update the quantity.");
         }
         inventory.setAvailableQuantity(inventory.getAvailableQuantity() - quantity);
         inventory.setReservedQuantity(inventory.getReservedQuantity() + quantity);

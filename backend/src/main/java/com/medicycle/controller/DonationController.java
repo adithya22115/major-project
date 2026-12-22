@@ -114,13 +114,7 @@ public class DonationController {
     public ResponseEntity<List<DonationResponse>> getAvailableDonations(
             @RequestParam(value = "city", required = false) String city,
             @RequestParam(value = "state", required = false) String state) {
-        if (city != null && !city.isBlank()) {
-            return ResponseEntity.ok(donationService.getAvailableDonationsByCity(city));
-        }
-        if (state != null && !state.isBlank()) {
-            return ResponseEntity.ok(donationService.getAvailableDonationsByState(state));
-        }
-        return ResponseEntity.ok(donationService.getAllAvailableDonations());
+        return ResponseEntity.ok(donationService.getAvailableDonations(city, state));
     }
 
     @GetMapping("/{id}")

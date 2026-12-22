@@ -31,16 +31,21 @@ const MedicineDetails = () => {
     fetchMedicine();
   }, [id, navigate]);
 
+  const available = medicine?.availableQuantity;
+  const outOfStock = available === 0;
+
   const handleRequest = async (e) => {
     e.preventDefault();
     
+    if (submitting || outOfStock) return;
+
     if (medicine.requiresPrescription && !prescription) {
       toast.error('A prescription is required for this medicine');
       return;
     }
 
-    if (quantity < 1) {
-      toast.error('Quantity must be at least 1');
+    if (!Number.isInteger(Number(quantity)) || quantity < 1 || quantity > available) {
+      toast.error('Choose a whole number within the available stock.');
       return;
     }
 
@@ -58,7 +63,20 @@ const MedicineDetails = () => {
       toast.success('Medicine requested successfully');
       navigate('/recipient/requests');
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to submit request');
+      if (err.response?.status === 409) {
+        try {
+          const latest = await getMedicineById(id);
+          setMedicine(latest);
+          toast.error(latest.availableQuantity === 0
+            ? 'This medicine just went out of stock.'
+            : 'Stock changed. Review the available quantity and try again.');
+        } catch {
+          toast.error('Could not refresh stock. Please reopen this medicine.');
+          navigate('/recipient/medicines');
+        }
+      } else {
+        toast.error(err.response?.data?.message || 'Failed to submit request');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -70,7 +88,7 @@ const MedicineDetails = () => {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <button 
-        onClick={() => navigate(-1)} 
+        onClick={() => navigate('/recipient/medicines')}
         className="flex items-center gap-2 text-sm font-medium text-muted hover:text-blue-500 transition-colors"
       >
         <ArrowLeft className="h-4 w-4" /> Back to Pool
@@ -106,44 +124,53 @@ const MedicineDetails = () => {
           
           {/* Request Form Section */}
           <div className="p-8 md:w-1/3 bg-surface2/30 flex flex-col justify-center">
-            <h3 className="text-lg font-semibold text-primary mb-4">Request this Medicine</h3>
-            
-            <form onSubmit={handleRequest} className="space-y-5">
-              <div>
-                <label className="block text-sm font-medium text-muted mb-1">
-                  Quantity Needed
-                </label>
-                <input 
-                  type="number" 
-                  min="1" 
-                  value={quantity}
-                  onChange={(e) => setQuantity(e.target.value)}
-                  className="w-full rounded-lg border-theme shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-surface2 text-primary p-2.5 border" 
-                  required
-                />
-              </div>
-
-              {medicine.requiresPrescription && (
+            <h3 className="text-lg font-semibold text-primary mb-2">Request this Medicine</h3>
+            <p role="status" className="text-sm text-muted mb-4">
+              {outOfStock
+                ? 'Out of stock. Check the medicine pool for other options.'
+                : available != null && `${available} available across all batches`}
+            </p>
+            {!outOfStock && (
+              <form onSubmit={handleRequest} className="space-y-5">
                 <div>
-                  <label className="block text-sm font-medium text-muted mb-1">
-                    Upload Prescription *
+                  <label htmlFor="request-quantity" className="block text-sm font-medium text-muted mb-1">
+                    Quantity Needed
                   </label>
-                  <FileUpload 
-                    onFileSelect={(file) => setPrescription(file)}
-                    accept="image/*,.pdf"
-                    maxSize={2}
+                  <input
+                    type="number"
+                    id="request-quantity"
+                    min="1"
+                    max={available}
+                    step="1"
+                    value={quantity}
+                    onChange={(e) => setQuantity(e.target.value)}
+                    className="w-full rounded-lg border-theme shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-surface2 text-primary p-2.5 border"
+                    required
                   />
                 </div>
-              )}
-              
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-md shadow-blue-600/20 text-sm font-bold text-white bg-blue-600 hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-70 transition-colors mt-4"
-              >
-                {submitting ? 'Submitting...' : 'Submit Request'}
-              </button>
-            </form>
+
+                {medicine.requiresPrescription && (
+                  <div>
+                    <label className="block text-sm font-medium text-muted mb-1">
+                      Upload Prescription *
+                    </label>
+                    <FileUpload
+                      onFileSelect={(file) => setPrescription(file)}
+                      accept="image/*,.pdf"
+                      maxSize={2}
+                    />
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-md shadow-blue-600/20 text-sm font-bold text-white bg-blue-600 hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-70 transition-colors mt-4"
+                >
+                  {submitting ? 'Submitting...' : 'Submit Request'}
+                </button>
+              </form>
+            )}
           </div>
         </div>
       </div>

@@ -46,11 +46,33 @@ public interface MedicineDonationRepository extends JpaRepository<MedicineDonati
     @Query("SELECT d FROM MedicineDonation d JOIN FETCH d.donor JOIN FETCH d.medicine WHERE d.donor.id = :donorId")
     List<MedicineDonation> findByDonorId(@Param("donorId") Long donorId);
 
-    @Query("SELECT d FROM MedicineDonation d JOIN FETCH d.donor JOIN FETCH d.medicine WHERE d.status = :status AND LOWER(d.city) = LOWER(:city)")
-    List<MedicineDonation> findByStatusAndCityIgnoreCase(@Param("status") DonationStatus status, @Param("city") String city);
+    interface StockedDonation {
+        MedicineDonation getDonation();
+        User getPharmacy();
+        int getRemainingQuantity();
+        int getAvailableQuantity();
+        int getReservedQuantity();
+    }
 
-    @Query("SELECT d FROM MedicineDonation d JOIN FETCH d.donor JOIN FETCH d.medicine WHERE d.status = :status AND LOWER(d.state) = LOWER(:state)")
-    List<MedicineDonation> findByStatusAndStateIgnoreCase(@Param("status") DonationStatus status, @Param("state") String state);
+    // Older donations predate delivery jobs. For those, require an existing inventory balance.
+    @Query("""
+            select d as donation, pharmacy as pharmacy,
+                   coalesce(receipt.receivedQuantity, d.quantity) - coalesce(d.distributedQuantity, 0) as remainingQuantity,
+                   inventory.availableQuantity as availableQuantity, inventory.reservedQuantity as reservedQuantity
+            from MedicineDonation d
+            join fetch d.medicine
+            join Inventory inventory on inventory.medicine = d.medicine
+            left join Delivery receipt on receipt.donation = d
+            left join receipt.pharmacy pharmacy
+            where d.status = com.medicycle.enums.DonationStatus.APPROVED
+              and d.expiryDate >= :today
+              and inventory.availableQuantity > 0
+              and (receipt.id is null or (receipt.receiptConfirmedAt is not null and receipt.receivedQuantity > 0))
+              and (:medicineId is null or d.medicine.id = :medicineId)
+            order by d.expiryDate, d.id
+            """)
+    List<StockedDonation> findStockedDonations(@Param("medicineId") Long medicineId,
+                                               @Param("today") java.time.LocalDate today);
 
     List<MedicineDonation> findByCityIgnoreCase(String city);
 

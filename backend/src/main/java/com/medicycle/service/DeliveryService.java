@@ -111,7 +111,8 @@ public class DeliveryService {
         delivery.setStatus(next);
         Delivery saved = deliveryRepository.save(delivery);
         auditService.log(saved.getAssignedPartner(), "DELIVERY_STATUS_UPDATED", "Delivery", deliveryId);
-        if (next == DeliveryStatus.DELIVERED && saved.getPharmacy() != null) {
+        if (next == DeliveryStatus.DELIVERED && saved.getDeliveryType() == DeliveryType.DONOR_TO_PHARMACY
+                && saved.getPharmacy() != null) {
             notificationService.createNotification(
                     saved.getPharmacy(),
                     "Incoming delivery",

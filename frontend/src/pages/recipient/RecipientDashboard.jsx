@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import { getMedicines } from '../../services/medicineService';
+import { getAvailableDonations } from '../../services/donationService';
 import { getRequests } from '../../services/requestService';
 import StatsCard from '../../components/common/StatsCard';
 import StatusBadge from '../../components/common/StatusBadge';
@@ -22,18 +22,28 @@ const RecipientDashboard = () => {
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
-        const [requestsData, medicinesData] = await Promise.all([
+        const [requestsData, donations] = await Promise.all([
           getRequests(),
-          getMedicines()
+          getAvailableDonations()
         ]);
         
+        const byMedicine = new Map();
+        for (const donation of donations) {
+          const current = byMedicine.get(donation.medicineId);
+          if (!current || donation.createdAt > current.createdAt) {
+            byMedicine.set(donation.medicineId, donation);
+          }
+        }
+        const medicinesData = [...byMedicine.values()].sort((a, b) =>
+          (b.createdAt || '').localeCompare(a.createdAt || '')
+        );
         setRequests(requestsData);
         setMedicines(medicinesData);
         
         const requested = requestsData.length;
         const approved = requestsData.filter(r => r.status === 'APPROVED').length;
         const completed = requestsData.filter(r => r.status === 'COMPLETED').length;
-        const available = medicinesData.length; 
+        const available = medicinesData.length;
         
         setStats({ available, requested, approved, completed });
       } catch {
@@ -77,7 +87,7 @@ const RecipientDashboard = () => {
 
       {/* Stats row */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatsCard title="Available Medicines" value={stats.available + "+"} icon={Package} color="blue" />
+        <StatsCard title="Available Medicines" value={stats.available} icon={Package} color="blue" />
         <StatsCard title="My Requests" value={stats.requested} icon={ClipboardList} color="amber" />
         <StatsCard title="Approved" value={stats.approved} icon={CheckCircle} color="green" />
         <StatsCard title="Completed" value={stats.completed} icon={PackageCheck} color="purple" />
@@ -106,14 +116,14 @@ const RecipientDashboard = () => {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-6">
               {medicines.slice(0, 4).map((medicine) => (
-                <div key={medicine.id} className="border border-theme rounded-lg p-4 hover:bg-surface2/30 transition-colors">
+                <div key={medicine.medicineId} className="border border-theme rounded-lg p-4 hover:bg-surface2/30 transition-colors">
                   <div className="flex justify-between items-start mb-2">
                     <h3 className="font-semibold text-primary line-clamp-1">{medicine.medicineName}</h3>
-                    <span className="bg-blue-500/15 text-blue-400 text-xs px-2 py-1 rounded-full font-medium border border-blue-500/30">{medicine.category}</span>
+                    <span className="bg-blue-500/15 text-blue-400 text-xs px-2 py-1 rounded-full font-medium border border-blue-500/30">{medicine.medicineCategory}</span>
                   </div>
-                  <p className="text-sm text-subtle mb-4">{medicine.dosage}</p>
+                  <p className="text-sm text-subtle mb-4">{medicine.medicineDosage}</p>
                   <Link 
-                    to={`/recipient/medicines/${medicine.id}`}
+                    to={`/recipient/medicines/${medicine.medicineId}`}
                     className="block w-full text-center py-2 bg-surface2 hover:bg-surface2/80 text-blue-500 rounded-md font-medium text-sm transition-colors border border-theme"
                   >
                     View Details

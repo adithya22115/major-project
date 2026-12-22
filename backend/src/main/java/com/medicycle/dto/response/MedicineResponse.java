@@ -17,4 +17,6 @@ public class MedicineResponse {
     private String dosage;
     private String description;
     private boolean requiresPrescription;
+    // Populated for the detail view. Catalog entries are also used for donations.
+    private Integer availableQuantity;
 }

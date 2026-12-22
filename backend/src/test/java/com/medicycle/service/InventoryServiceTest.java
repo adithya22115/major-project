@@ -3,6 +3,7 @@ package com.medicycle.service;
 import com.medicycle.entity.Inventory;
 import com.medicycle.entity.Medicine;
 import com.medicycle.repository.InventoryRepository;
+import com.medicycle.repository.MedicineRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,6 +21,8 @@ import static org.mockito.Mockito.*;
 class InventoryServiceTest {
 
     @Mock private InventoryRepository inventoryRepository;
+    @Mock private MedicineRepository medicineRepository;
+    @Mock private MedicineAvailabilityService availabilityService;
 
     @InjectMocks private InventoryService inventoryService;
 
@@ -29,6 +32,7 @@ class InventoryServiceTest {
     @BeforeEach
     void setUp() {
         medicine = Medicine.builder().id(1L).medicineName("Paracetamol").build();
+        when(medicineRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(medicine));
         inventory = Inventory.builder()
                 .id(1L).medicine(medicine)
                 .availableQuantity(100)
@@ -70,6 +74,7 @@ class InventoryServiceTest {
         when(inventoryRepository.findByMedicine(medicine)).thenReturn(Optional.of(inventory));
         when(inventoryRepository.save(any(Inventory.class))).thenReturn(inventory);
 
+        when(availabilityService.getRequestableQuantity(1L)).thenReturn(100);
         inventoryService.reserveQuantity(medicine, 30);
 
         assertEquals(70, inventory.getAvailableQuantity());
@@ -81,8 +86,10 @@ class InventoryServiceTest {
     void reserveQuantity_shouldThrow_whenInsufficientQuantity() {
         when(inventoryRepository.findByMedicine(medicine)).thenReturn(Optional.of(inventory));
 
+        when(availabilityService.getRequestableQuantity(1L)).thenReturn(8);
         assertThrows(IllegalStateException.class,
-                () -> inventoryService.reserveQuantity(medicine, 150));
+                () -> inventoryService.reserveQuantity(medicine, 9));
+        verify(inventoryRepository, never()).save(any());
     }
 
     @Test

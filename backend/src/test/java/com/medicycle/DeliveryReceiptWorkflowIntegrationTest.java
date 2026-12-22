@@ -23,6 +23,9 @@ import com.medicycle.repository.MedicineRepository;
 import com.medicycle.repository.RoleRepository;
 import com.medicycle.repository.UserRepository;
 import com.medicycle.service.DeliveryService;
+import com.medicycle.service.DonationService;
+import com.medicycle.service.InventoryService;
+import com.medicycle.service.MedicineService;
 import com.medicycle.service.VerificationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -49,6 +52,9 @@ class DeliveryReceiptWorkflowIntegrationTest {
 
     @Autowired private VerificationService verificationService;
     @Autowired private DeliveryService deliveryService;
+    @Autowired private DonationService donationService;
+    @Autowired private MedicineService medicineService;
+    @Autowired private InventoryService inventoryService;
     @Autowired private DeliveryRepository deliveryRepository;
     @Autowired private MedicineDonationRepository donationRepository;
     @Autowired private MedicineRepository medicineRepository;
@@ -136,6 +142,99 @@ class DeliveryReceiptWorkflowIntegrationTest {
                 .noneMatch(item -> item.getId().equals(delivery.getId())));
         assertTrue(deliveryService.getReceivedDeliveries(pharmacy.getId()).stream()
                 .anyMatch(item -> item.getId().equals(delivery.getId())));
+    }
+
+    @Test
+    void medicinePoolTracksPartialReceiptAndReservations() {
+        User donor = createUser("Pool Donor", donorRole, "10 Donor Road", "Mumbai", "400001", "9111111121");
+        User pharmacy = createPharmacy("Pool Pharmacy");
+        pharmacy.setLatitude(18.52);
+        pharmacy.setLongitude(73.85);
+        userRepository.save(pharmacy);
+        User partner = createUser("Pool Agent", partnerRole, "1 Agent Way", "Pune", "411001", "9222222223");
+        Medicine medicine = createMedicine("Pool Medicine " + uniqueSuffix());
+        MedicineDonation donation = createDonation(donor, medicine, 20, "PARTIAL");
+        verificationService.verifyDonation(donation.getId(), approveVerification(), pharmacy.getId());
+        Delivery delivery = deliveryRepository.findFirstByDonationIdOrderByCreatedAtAsc(donation.getId()).orElseThrow();
+        deliveryService.acceptDelivery(delivery.getId(), partner.getId());
+        deliveryService.updateStatus(delivery.getId(), partner.getId(), statusRequest(DeliveryStatus.IN_TRANSIT));
+        deliveryService.updateStatus(delivery.getId(), partner.getId(), statusRequest(DeliveryStatus.DELIVERED));
+        assertEquals(0, medicineService.getMedicineById(medicine.getId()).getAvailableQuantity());
+        assertTrue(donationService.getAvailableDonations(null, null).stream()
+                .noneMatch(d -> d.getId().equals(donation.getId())));
+
+        DeliveryReceiptRequest receipt = new DeliveryReceiptRequest();
+        receipt.setReceivedQuantity(7);
+        deliveryService.confirmReceipt(delivery.getId(), pharmacy.getId(), receipt);
+        MedicineDonation pending = createDonation(donor, medicine, 12, "PENDING");
+        verificationService.verifyDonation(pending.getId(), approveVerification(), pharmacy.getId());
+        inventoryService.reserveQuantity(medicine, 5);
+
+        var rows = donationService.getAvailableDonations("pune", "MH").stream()
+                .filter(row -> row.getMedicineId().equals(medicine.getId())).toList();
+        assertEquals(1, rows.size());
+        assertEquals(donation.getId(), rows.get(0).getId());
+        assertEquals(2, rows.get(0).getQuantity());
+        assertNull(rows.get(0).getDonorPhone());
+        assertEquals(2, medicineService.getMedicineById(medicine.getId()).getAvailableQuantity());
+        var nearest = donationService.findNearestLocations(medicine.getId(), null, null, "Pune", "MH");
+        assertTrue(nearest.isAvailableInCity());
+        assertEquals(2, nearest.getNearestLocations().get(0).getAvailableQuantity());
+        assertThrows(IllegalStateException.class, () -> inventoryService.reserveQuantity(medicine, 3));
+        inventoryService.reserveQuantity(medicine, 2);
+        assertTrue(donationService.getAvailableDonations(null, null).stream()
+                .noneMatch(d -> d.getMedicineId().equals(medicine.getId())));
+        inventoryService.releaseReservedQuantity(medicine, 2);
+        assertEquals(2, medicineService.getMedicineById(medicine.getId()).getAvailableQuantity());
+    }
+
+    @Test
+    void poolCountsSharedInventoryOnceAndExcludesExpiredBatches() {
+        User donor = createUser("Batch Donor", donorRole, "5 Donor Way", "Mumbai", "400001", "9111111151");
+        Medicine medicine = createMedicine("Batches " + uniqueSuffix());
+        for (int i = 0; i < 3; i++) {
+            MedicineDonation batch = createDonation(donor, medicine, 4, "BATCH-" + i);
+            batch.setStatus(DonationStatus.APPROVED);
+            batch.setExpiryDate(LocalDate.now().plusDays(i * 10L - 1));
+            donationRepository.save(batch);
+        }
+        inventoryService.addAvailableQuantity(medicine, 12);
+        assertEquals(8, medicineService.getMedicineById(medicine.getId()).getAvailableQuantity());
+        inventoryService.reserveQuantity(medicine, 5);
+        assertEquals(3, medicineService.getMedicineById(medicine.getId()).getAvailableQuantity());
+        assertThrows(IllegalStateException.class, () -> inventoryService.reserveQuantity(medicine, 4));
+        assertThrows(IllegalArgumentException.class, () -> inventoryService.reserveQuantity(medicine, 0));
+    }
+
+    @Test
+    void onlyOneReservationCanTakeTheLastUnit() throws Exception {
+        User donor = createUser("Stock Donor", donorRole, "6 Stock Way", "Mumbai", "400001", "9111111132");
+        Medicine medicine = createMedicine("Final Unit " + uniqueSuffix());
+        MedicineDonation donation = createDonation(donor, medicine, 1, "LAST");
+        donation.setStatus(DonationStatus.APPROVED);
+        donationRepository.save(donation);
+        inventoryService.addAvailableQuantity(medicine, 1);
+
+        CountDownLatch start = new CountDownLatch(1);
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            java.util.concurrent.Callable<Boolean> reserve = () -> {
+                start.await();
+                try {
+                    inventoryService.reserveQuantity(medicine, 1);
+                    return true;
+                } catch (IllegalStateException conflict) {
+                    assertEquals("This medicine is out of stock.", conflict.getMessage());
+                    return false;
+                }
+            };
+            Future<Boolean> first = pool.submit(reserve);
+            Future<Boolean> second = pool.submit(reserve);
+            start.countDown();
+            assertNotEquals(first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS));
+        }
+        Inventory stock = inventoryRepository.findByMedicineId(medicine.getId()).orElseThrow();
+        assertEquals(0, stock.getAvailableQuantity());
+        assertEquals(1, stock.getReservedQuantity());
     }
 
     @Test
