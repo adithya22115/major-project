@@ -1,5 +1,6 @@
 package com.medicycle.service;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -16,6 +17,16 @@ final class GeminiSettings {
                    @Value("${GEMINI_MODEL:gemini-helium}") String model) {
         this.key = key.trim();
         this.model = model.trim();
+    }
+
+    static void configureChat(ObjectNode request, String endpoint, String model, int tokenLimit) {
+        request.put("model", model);
+        request.put("max_tokens", tokenLimit);
+        // Helium's default thinking can consume the entire short-answer budget before
+        // emitting any text. Other models and providers have different option sets.
+        if (CHAT_URL.equals(endpoint) && "gemini-helium".equals(model)) {
+            request.put("reasoning_effort", "minimal");
+        }
     }
 
     String keyOr(String configured) {

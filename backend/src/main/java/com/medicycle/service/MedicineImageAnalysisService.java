@@ -41,6 +41,8 @@ public class MedicineImageAnalysisService {
             Use these keys: medicineName, genericName, brandName, dosage, medicineForm, quantity,
             expiryDate, manufactureDate, batchNumber, manufacturer, requiresPrescription,
             overallConfidence, packagingAvailable, warnings.
+            Write packagingAvailable as a boolean, overallConfidence as a number, and warnings as an array.
+            Use compact JSON. Omit any fields that are unreadable.
             Dates must use YYYY-MM-DD or YYYY-MM when visible. Quantity must be a positive integer.
             Never infer, invent, or use general medical knowledge to fill a missing field.
             """;
@@ -124,7 +126,7 @@ public class MedicineImageAnalysisService {
                 warnings.add("AI image analysis could not be completed; please verify the label manually.");
                 response = fallback(suppliedName, suppliedDosage, warnings);
             } catch (Exception ex) {
-                log.warn("Medicine image analysis failed: {}", ex.getClass().getSimpleName());
+                log.warn("Medicine image analysis failed: {}", reactor.core.Exceptions.unwrap(ex).getClass().getSimpleName());
                 warnings.add("AI image analysis could not be completed; please verify the label manually.");
                 response = fallback(suppliedName, suppliedDosage, warnings);
             }
@@ -146,8 +148,7 @@ public class MedicineImageAnalysisService {
         }
         String dataUri = "data:" + mediaType + ";base64," + base64;
         ObjectNode root = objectMapper.createObjectNode();
-        root.put("model", model);
-        root.put("max_tokens", maxTokens);
+        GeminiSettings.configureChat(root, apiUrl, model, maxTokens);
         ArrayNode messages = root.putArray("messages");
         messages.addObject().put("role", "system").put("content", PROMPT);
         ObjectNode user = messages.addObject();
@@ -245,7 +246,7 @@ public class MedicineImageAnalysisService {
         String expiry = validDate(valueIfPrefillable(expiryField));
         Integer quantity = validQuantity(parseInteger(valueIfPrefillable(quantityField)));
         Double confidence = validConfidence(readNumber(json, "overallConfidence", -1));
-        boolean packagingAvailable = json.path("packagingAvailable").asBoolean(true);
+        boolean packagingAvailable = json.path("packagingAvailable").asBoolean(false);
         List<String> fields = new ArrayList<>();
         if (!prefillable(medicineNameField)) fields.add("medicineName");
         if (!prefillable(dosageField)) fields.add("dosage");

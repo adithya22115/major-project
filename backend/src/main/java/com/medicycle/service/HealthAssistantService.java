@@ -127,7 +127,7 @@ public class HealthAssistantService {
             log.warn("LLM API call failed (HTTP {})", ex.getStatusCode().value());
             return generateFallbackAnalysis(request);
         } catch (Exception ex) {
-            log.warn("LLM API call failed ({}), using internal fallback", ex.getClass().getSimpleName());
+            log.warn("LLM API call failed ({}), using internal fallback", reactor.core.Exceptions.unwrap(ex).getClass().getSimpleName());
             return generateFallbackAnalysis(request);
         }
     }
@@ -138,8 +138,7 @@ public class HealthAssistantService {
         }
 
         ObjectNode root = objectMapper.createObjectNode();
-        root.put("model", model);
-        root.put("max_tokens", maxTokens);
+        GeminiSettings.configureChat(root, apiUrl, model, maxTokens);
         root.put("temperature", 0.5);
 
         ArrayNode messages = root.putArray("messages");

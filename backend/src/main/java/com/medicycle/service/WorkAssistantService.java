@@ -13,6 +13,7 @@ import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.netty.http.client.HttpClient;
 
 import java.time.Duration;
@@ -82,15 +83,14 @@ public class WorkAssistantService {
         if (!StringUtils.hasText(apiKey) || question.isEmpty()) return fallback(normalizedRole);
         try {
             ObjectNode request = mapper.createObjectNode();
-            request.put("model", model);
-            request.put("max_tokens", Math.min(maxTokens, 500));
+            String endpoint = apiUrl.startsWith("https://generativelanguage.googleapis.com/") ? GeminiSettings.CHAT_URL : apiUrl;
+            GeminiSettings.configureChat(request, endpoint, model, Math.min(maxTokens, 1024));
             request.put("temperature", 0.3);
             var messages = request.putArray("messages");
             messages.addObject().put("role", "system").put("content",
                     "You are MediCycle's work process assistant. The authenticated user's role is " + normalizedRole + ". " + guidance +
                             " Answer only questions about using MediCycle and that role's work processes. Be concise, practical, and do not claim to perform actions. If asked for medical diagnosis or treatment, direct the user to the separate medical assistant or a clinician. If unsure about an app feature, say so and suggest contacting support.");
             messages.addObject().put("role", "user").put("content", message.trim());
-            String endpoint = apiUrl.startsWith("https://generativelanguage.googleapis.com/") ? GeminiSettings.CHAT_URL : apiUrl;
             String body = client.post().uri(endpoint)
                     .header("Authorization", "Bearer " + apiKey)
                     .contentType(MediaType.APPLICATION_JSON)
@@ -100,10 +100,13 @@ public class WorkAssistantService {
             JsonNode root = mapper.readTree(body == null ? "{}" : body);
             String answer = root.path("choices").path(0).path("message").path("content").asText("").trim();
             if (StringUtils.hasText(answer)) return answer;
+            log.warn("Work assistant returned no text");
+        } catch (WebClientResponseException ex) {
+            log.warn("Work assistant AI call failed (HTTP {})", ex.getStatusCode().value());
         } catch (Exception ex) {
-            log.warn("Work assistant AI call failed; using role guidance: {}", ex.getClass().getSimpleName());
+            log.warn("Work assistant AI call failed; using role guidance: {}", reactor.core.Exceptions.unwrap(ex).getClass().getSimpleName());
         }
-        return fallback(normalizedRole);
+        return "I couldn’t get a tailored reply right now. " + fallback(normalizedRole);
     }
 
     // Answer common UI questions immediately, even when the external model is offline.

@@ -57,6 +57,19 @@ class AssistantWorkflowTest {
     }
 
     @Test
+    void shortAnswerBudgetUsesMinimalThinkingOnlyOnTheSupportedGoogleModel() {
+        var google = mapper.createObjectNode();
+        GeminiSettings.configureChat(google, GeminiSettings.CHAT_URL, "gemini-helium", 1024);
+        assertEquals("minimal", google.get("reasoning_effort").asText());
+        assertEquals(1024, google.get("max_tokens").asInt());
+        var other = mapper.createObjectNode();
+        GeminiSettings.configureChat(other, "https://other.example", "gemini-helium", 256);
+        assertFalse(other.has("reasoning_effort"));
+        GeminiSettings.configureChat(other, GeminiSettings.CHAT_URL, "another-model", 256);
+        assertFalse(other.has("reasoning_effort"));
+    }
+
+    @Test
     void providerGetsTheQuestionAndPartiallyReadablePackagesStillWork() throws Exception {
         AtomicReference<String> payload = new AtomicReference<>();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
