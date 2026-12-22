@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { 
   X, Send, Bot, User, AlertTriangle, Heart, Thermometer, Stethoscope, 
   Brain, Loader2, ShieldAlert, ArrowDown, Phone, MapPin, Calendar, 
-  ExternalLink, CheckCircle2, Package
+  ExternalLink, CheckCircle2, Package, RotateCcw
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { checkSymptoms } from '../../services/healthAssistantService';
@@ -30,6 +30,7 @@ const HealthAssistantWidget = () => {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [sendError, setSendError] = useState('');
   const [conversationHistory, setConversationHistory] = useState([]);
   const [showScrollDown, setShowScrollDown] = useState(false);
   const [age, setAge] = useState('');
@@ -57,11 +58,21 @@ const HealthAssistantWidget = () => {
   const messagesEndRef = useRef(null);
   const chatContainerRef = useRef(null);
   const inputRef = useRef(null);
+  const pendingRequest = useRef(null);
+
+  useEffect(() => () => pendingRequest.current?.abort(), []);
 
   useEffect(() => {
     try {
       const stored = JSON.parse(sessionStorage.getItem(ASSISTANT_MEMORY_KEY) || '{}');
-      if (Array.isArray(stored.messages)) setMessages(stored.messages);
+      if (Array.isArray(stored.messages)) {
+        // Older sessions saved connection failures as if they were assistant replies.
+        const last = stored.messages.at(-1);
+        if (last?.role === 'assistant' && last.content?.startsWith("Sorry, I'm having trouble connecting")) {
+          stored.messages.pop();
+        }
+        setMessages(stored.messages);
+      }
       if (Array.isArray(stored.conversationHistory)) {
         setConversationHistory(stored.conversationHistory.slice(-MAX_MEMORY_MESSAGES));
       }
@@ -123,13 +134,17 @@ const HealthAssistantWidget = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  const handleSend = async (text = null) => {
+  const handleSend = async (text = null, retry = false) => {
     const messageText = text || input.trim();
-    if (!messageText || loading) return;
+    if (!messageText || pendingRequest.current) return;
 
-    const userMessage = { role: 'user', content: messageText };
-    setMessages(prev => [...prev, userMessage]);
-    setInput('');
+    const controller = new AbortController();
+    pendingRequest.current = controller;
+    if (!retry) {
+      setMessages(prev => [...prev, { role: 'user', content: messageText }]);
+      setInput('');
+    }
+    setSendError('');
     setLoading(true);
 
     try {
@@ -138,8 +153,10 @@ const HealthAssistantWidget = () => {
         messageText,
         historyForRequest,
         age ? parseInt(age) : null,
-        gender || null
+        gender || null,
+        controller.signal
       );
+      if (controller.signal.aborted) return;
 
       const assistantMessage = {
         role: 'assistant',
@@ -156,20 +173,20 @@ const HealthAssistantWidget = () => {
         { role: 'user', content: messageText },
         { role: 'assistant', content: response.aiResponse },
       ].slice(-MAX_MEMORY_MESSAGES));
-    } catch {
-      setMessages(prev => [
-        ...prev,
-        {
-          role: 'assistant',
-          content: 'Sorry, I\'m having trouble connecting right now. Please check your internet connection or try again in a moment.',
-          conditions: [],
-          severity: null,
-          seekDoctor: false,
-        },
-      ]);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error.response?.status === 429) {
+        setSendError('Too many messages. Wait a moment before trying again.');
+      } else if (error.code === 'ECONNABORTED') {
+        setSendError('The assistant took too long to respond.');
+      } else {
+        setSendError('The assistant couldn’t load a reply. Please try again.');
+      }
     } finally {
-      setLoading(false);
-      setTimeout(() => inputRef.current?.focus(), 100);
+      if (pendingRequest.current === controller) {
+        pendingRequest.current = null;
+        setLoading(false);
+      }
     }
   };
 
@@ -206,6 +223,10 @@ const HealthAssistantWidget = () => {
   };
 
   const handleReset = () => {
+    pendingRequest.current?.abort();
+    pendingRequest.current = null;
+    setLoading(false);
+    setSendError('');
     setMessages([]);
     setConversationHistory([]);
     setAge('');
@@ -332,7 +353,7 @@ const HealthAssistantWidget = () => {
       {/* Chat Window */}
       {isOpen && (
         <div
-          className="fixed z-50 flex flex-col transition-all duration-300"
+          className="fixed z-[56] flex flex-col transition-all duration-300"
           style={{
             bottom: isMobile ? 0 : 24,
             right: isMobile ? 0 : 24,
@@ -378,14 +399,7 @@ const HealthAssistantWidget = () => {
                   AI Health Assistant
                 </div>
                 <div style={{ color: 'rgba(255,255,255,0.8)', fontSize: 11, display: 'flex', alignItems: 'center', gap: 4, marginTop: 2 }}>
-                  <span style={{
-                    width: 6,
-                    height: 6,
-                    borderRadius: '50%',
-                    background: '#4ade80',
-                    display: 'inline-block',
-                  }} />
-                  Online • Verified Symptom Checker
+                  General health information
                 </div>
               </div>
             </div>
@@ -943,6 +957,25 @@ const HealthAssistantWidget = () => {
               </div>
             ))}
 
+            {!loading && messages.at(-1)?.role === 'user' && (
+              <div role="alert" style={{
+                marginLeft: 42, padding: '12px 16px', borderRadius: 14, background: 'white',
+                color: '#334155', fontSize: 14, lineHeight: 1.5,
+              }}>
+                {sendError || 'Your last message didn’t receive a reply.'}
+                <button
+                  type="button"
+                  onClick={() => handleSend(messages.at(-1).content, true)}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 6, marginTop: 10, padding: '8px 14px',
+                    background: '#047857', color: 'white', borderRadius: 9, fontWeight: 600, cursor: 'pointer',
+                  }}
+                >
+                  <RotateCcw size={15} /> Retry
+                </button>
+              </div>
+            )}
+
             {/* Typing indicator */}
             {loading && (
               <div style={{
@@ -1036,6 +1069,7 @@ const HealthAssistantWidget = () => {
               onChange={e => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="Describe your symptoms..."
+              maxLength={2000}
               rows={1}
               style={{
                 flex: 1,

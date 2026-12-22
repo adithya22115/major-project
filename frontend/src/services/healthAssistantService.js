@@ -1,13 +1,10 @@
 import axios from 'axios';
+import { API_BASE_URL } from './api';
 
-/**
- * AI Health Assistant service — communicates with the backend
- * which proxies requests to Google Gemini API.
- * Uses a standalone axios instance (no auth token required)
- * since this endpoint is public.
- */
+// Share the app's backend address without attaching login tokens to public requests.
 const healthApi = axios.create({
-  baseURL: '/api',
+  baseURL: API_BASE_URL,
+  timeout: 60000,
 });
 
 /**
@@ -16,13 +13,17 @@ const healthApi = axios.create({
  * @param {Array} conversationHistory - Previous messages [{role, content}]
  * @param {number|null} age - Optional patient age
  * @param {string|null} gender - Optional patient gender
+ * @param {AbortSignal} [signal] - Cancels the request when the chat is reset.
  * @returns {Promise<Object>} SymptomCheckResponse
  */
-export const checkSymptoms = async (message, conversationHistory = [], age = null, gender = null) => {
+export const checkSymptoms = async (message, conversationHistory = [], age = null, gender = null, signal) => {
   const payload = { message, conversationHistory };
   if (age) payload.age = age;
   if (gender) payload.gender = gender;
 
-  const response = await healthApi.post('/health-assistant/check', payload);
-  return response.data;
+  const { data } = await healthApi.post('/health-assistant/check', payload, { signal });
+  if (typeof data?.aiResponse !== 'string' || !data.aiResponse.trim()) {
+    throw new Error('Missing health assistant reply');
+  }
+  return data;
 };
