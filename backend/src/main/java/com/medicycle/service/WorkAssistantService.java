@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.netty.channel.ChannelOption;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
@@ -15,6 +16,7 @@ import org.springframework.web.reactive.function.client.WebClient;
 import reactor.netty.http.client.HttpClient;
 
 import java.time.Duration;
+import java.util.Locale;
 import java.util.Map;
 
 @Service
@@ -37,12 +39,24 @@ public class WorkAssistantService {
     private final int maxTokens;
     private final int timeoutSeconds;
 
-    public WorkAssistantService(
+    @Autowired
+    WorkAssistantService(GeminiSettings gemini,
             @Value("${llm.api.key:}") String apiKey,
             @Value("${llm.api.url:https://api.openai.com/v1/chat/completions}") String apiUrl,
             @Value("${llm.model:gpt-4o-mini}") String model,
             @Value("${llm.max-tokens:1024}") int maxTokens,
             @Value("${llm.timeout-seconds:15}") int timeoutSeconds,
+            ObjectMapper mapper) {
+        this(gemini.keyOr(apiKey), gemini.urlOr(apiUrl), gemini.modelOr(model),
+                maxTokens, timeoutSeconds, mapper);
+    }
+
+    public WorkAssistantService(
+            String apiKey,
+            String apiUrl,
+            String model,
+            int maxTokens,
+            int timeoutSeconds,
             ObjectMapper mapper) {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.apiUrl = apiUrl == null ? "" : apiUrl.trim();
@@ -59,10 +73,13 @@ public class WorkAssistantService {
     }
 
     public String answer(String role, String message) {
-        String normalizedRole = role == null ? "" : role.toUpperCase();
+        String normalizedRole = role == null ? "" : role.trim().toUpperCase(Locale.ROOT);
         String guidance = ROLE_GUIDANCE.get(normalizedRole);
         if (guidance == null) return "I can help with MediCycle account and workflow questions. Please contact support if you need help with your role.";
-        if (!StringUtils.hasText(apiKey)) return fallback(normalizedRole);
+        String question = message == null ? "" : message.trim().toLowerCase(Locale.ROOT);
+        String help = workflowHelp(normalizedRole, question);
+        if (help != null) return help;
+        if (!StringUtils.hasText(apiKey) || question.isEmpty()) return fallback(normalizedRole);
         try {
             ObjectNode request = mapper.createObjectNode();
             request.put("model", model);
@@ -73,7 +90,8 @@ public class WorkAssistantService {
                     "You are MediCycle's work process assistant. The authenticated user's role is " + normalizedRole + ". " + guidance +
                             " Answer only questions about using MediCycle and that role's work processes. Be concise, practical, and do not claim to perform actions. If asked for medical diagnosis or treatment, direct the user to the separate medical assistant or a clinician. If unsure about an app feature, say so and suggest contacting support.");
             messages.addObject().put("role", "user").put("content", message.trim());
-            String body = client.post().uri(apiUrl)
+            String endpoint = apiUrl.startsWith("https://generativelanguage.googleapis.com/") ? GeminiSettings.CHAT_URL : apiUrl;
+            String body = client.post().uri(endpoint)
                     .header("Authorization", "Bearer " + apiKey)
                     .contentType(MediaType.APPLICATION_JSON)
                     .bodyValue(mapper.writeValueAsString(request))
@@ -83,9 +101,80 @@ public class WorkAssistantService {
             String answer = root.path("choices").path(0).path("message").path("content").asText("").trim();
             if (StringUtils.hasText(answer)) return answer;
         } catch (Exception ex) {
-            log.warn("Work assistant AI call failed; using role guidance: {}", ex.getMessage());
+            log.warn("Work assistant AI call failed; using role guidance: {}", ex.getClass().getSimpleName());
         }
         return fallback(normalizedRole);
+    }
+
+    // Answer common UI questions immediately, even when the external model is offline.
+    private String workflowHelp(String role, String question) {
+        if (question.matches(".*\\b(diagnose|dosage|treatment|symptoms|prescribe|should i take)\\b.*")) {
+            return "I can help with MediCycle tasks. For medical decisions, please consult a qualified clinician.";
+        }
+        if (question.matches(".*\\b(theme|dark mode|light mode)\\b.*")) {
+            return "Use the sun and moon switch in the header. This browser remembers your choice.";
+        }
+        return switch (role) {
+            case "DONOR" -> {
+                if (question.matches(".*(scan|photo|ocr|image|label).*"))
+                    yield "In Donate Medicine, upload a clear photo and choose Scan Medicine. Review the printed text and correct any missing fields before submitting.";
+                if (question.matches(".*(track|status|history|my donations|where is).*"))
+                    yield "Open My Donations and find the medicine and batch. Check its current status and any pharmacy feedback there.";
+                if (question.matches(".*(after|submitted|pending|review|approval|pickup).*"))
+                    yield "After submission a pharmacy reviews the donation. Check My Donations for the decision and follow the pickup instructions for an approved batch.";
+                if (question.matches(".*(how .*donat|create .*donation|donate medicine).*"))
+                    yield "Open Donate Medicine, upload the package photo and enter the medicine, quantity, batch and expiry. Review the pickup details and submit for pharmacy verification.";
+                yield null;
+            }
+            case "RECIPIENT" -> {
+                if (question.matches(".*(prescription|prepare|document|upload|scan|ocr).*"))
+                    yield "Check the available quantity in Medicine Pool. If a prescription is required, attach the original photo or PDF. Scan image lets you check printed text on a photo before submitting.";
+                if (question.matches(".*(track|status|delivery|my requests|pending).*"))
+                    yield "Check My Requests for the pharmacy decision. Once delivery is arranged, open Track Delivery to follow its progress.";
+                if (question.matches(".*(how .*request|find medicine|search|medicine pool).*"))
+                    yield "Open Medicine Pool, search for the medicine, and open its details. Enter the quantity, attach any required prescription and submit the request.";
+                yield null;
+            }
+            case "DELIVERY_PARTNER" -> {
+                if (question.matches(".*(route|direction|map).*"))
+                    yield "Find the active job on your Dashboard and choose Open directions. Check the destination before starting the route.";
+                if (question.matches(".*(handoff|arrival|arrive|drop.off).*"))
+                    yield "At the destination, verify the delivery and choose Confirm Arrival on the active job. Follow the handoff instructions shown for that delivery.";
+                if (question.matches(".*(status|pick.?up|in transit).*"))
+                    yield "On your Dashboard, select the assigned job. Use Confirm Pickup after collecting the package and Confirm Arrival when you reach the destination.";
+                if (question.matches(".*(accept|available|find .*job).*"))
+                    yield "Once your account is approved, open Dashboard. Review the available delivery route and accept a job you can complete. Check that it appears among your assigned jobs.";
+                yield null;
+            }
+            case "PHARMACY" -> {
+                if (question.matches(".*(inventory|stock|reserved).*"))
+                    yield "Open Inventory and locate the medicine by name and batch. Check available and reserved units. Use Verify Donations & QR to process new batches and Requests for distribution.";
+                if (question.contains("request"))
+                    yield "Open Requests, check the requested quantity and attached prescription if required. Review stock before recording your decision and follow the handoff instructions.";
+                if (question.matches(".*(donation|qr|batch).*"))
+                    yield "Open Verify Donations & QR and select the donation. Check the package, batch and expiry before recording the decision. Confirm the selected batch before using its QR code.";
+                yield null;
+            }
+            case "DOCTOR" -> {
+                if (question.matches(".*(verif|license|registration).*"))
+                    yield "Open Verification and provide your professional details and documents. Check the review status there before using the doctor dashboard.";
+                if (question.matches(".*(update|confirm|decline|complete).*"))
+                    yield "Find the appointment on Dashboard. Use Confirm or Decline for a requested appointment. After a confirmed consultation, choose Complete.";
+                if (question.matches(".*(appointment|consultation).*"))
+                    yield "Open your doctor Dashboard to review appointment requests. Check the scheduled time, notes and current status on the appointment card.";
+                yield null;
+            }
+            case "ADMIN" -> {
+                if (question.matches(".*(verif|approv|license).*"))
+                    yield "Open Verifications to review pending staff applications. Match the submitted details to the documents before recording an approval or rejection.";
+                if (question.matches(".*(report|statistic|analytics).*"))
+                    yield "Open Reports from the admin sidebar for platform activity. Use Dashboard for the overview and Medicines to inspect individual records.";
+                if (question.matches(".*(user|account|role).*"))
+                    yield "Open Users, locate the account and check its role and verification status. Review the selected account before confirming a change.";
+                yield null;
+            }
+            default -> null;
+        };
     }
 
     private String fallback(String role) {

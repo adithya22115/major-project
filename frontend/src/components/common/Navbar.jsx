@@ -195,7 +195,7 @@ const Navbar = ({ showCommunityActions = false }) => {
 
           {/* Desktop actions */}
           <div className={`${desktopDisplay} items-center gap-2 xl:gap-3`}>
-            <ThemeToggle compact={showCommunityActions} />
+            <ThemeToggle />
             {showCommunityActions && (
               <>
                 <button

@@ -18,6 +18,8 @@ import com.medicycle.security.PasswordValidator;
 import com.medicycle.security.RateLimiterService;
 import com.medicycle.security.TwoFactorService;
 import com.medicycle.security.UserPrincipal;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import io.github.bucket4j.ConsumptionProbe;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
@@ -75,6 +77,9 @@ class AuthServiceTest {
     private AuthService authService;
 
     private Role donorRole;
+    @Mock
+    private LoginAttemptService loginAttemptService;
+
     private User testUser;
 
     @BeforeEach
@@ -180,7 +185,9 @@ class AuthServiceTest {
         when(probe.isConsumed()).thenReturn(true);
         when(rateLimiterService.tryConsumeLogin(anyString())).thenReturn(probe);
 
-        when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.of(testUser));
+        UserPrincipal principal = new UserPrincipal(testUser);
+        when(authenticationManager.authenticate(any())).thenReturn(
+                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
         when(jwtService.getDefaultExpiration()).thenReturn(86400000L);
         when(jwtService.generateToken(any(UserPrincipal.class), anyLong())).thenReturn("jwt_token");
         when(jwtService.generateRefreshToken(any(UserPrincipal.class))).thenReturn("refresh_token");
@@ -194,11 +201,13 @@ class AuthServiceTest {
         assertEquals("jwt_token", response.getToken());
         assertEquals(1L, response.getUserId());
         verify(authenticationManager).authenticate(any());
+        verify(userRepository, never()).findByEmailIgnoreCase(anyString());
         verify(auditService).log(eq(testUser), eq("USER_LOGIN"), eq("User"), eq(1L));
     }
 
     @Test
     void login_shouldThrow_whenUserNotFound() {
+        when(httpServletRequest.getRemoteAddr()).thenReturn("127.0.0.1");
         LoginRequest request = new LoginRequest();
         request.setEmail("nonexistent@example.com");
         request.setPassword("password123");
@@ -207,9 +216,30 @@ class AuthServiceTest {
         when(probe.isConsumed()).thenReturn(true);
         when(rateLimiterService.tryConsumeLogin(anyString())).thenReturn(probe);
 
-        when(userRepository.findByEmail("nonexistent@example.com")).thenReturn(Optional.empty());
+        when(authenticationManager.authenticate(any())).thenThrow(new BadCredentialsException("invalid"));
+        when(userRepository.findByEmailIgnoreCase("nonexistent@example.com")).thenReturn(Optional.empty());
 
-        assertThrows(Exception.class, () -> authService.login(request, httpServletRequest));
+        assertThrows(IllegalArgumentException.class, () -> authService.login(request, httpServletRequest));
+    }
+
+    @Test
+    void invalidPasswordAfterExpiredLockStartsAFreshCounter() {
+        var request = new LoginRequest();
+        request.setEmail("test@example.com");
+        request.setPassword("wrong");
+        when(httpServletRequest.getRemoteAddr()).thenReturn("127.0.0.1");
+        ConsumptionProbe probe = mock(ConsumptionProbe.class);
+        when(probe.isConsumed()).thenReturn(true);
+        when(rateLimiterService.tryConsumeLogin(anyString())).thenReturn(probe);
+        when(authenticationManager.authenticate(any())).thenThrow(new BadCredentialsException("invalid"));
+        testUser.setLockedUntil(java.time.LocalDateTime.now().minusMinutes(1));
+        testUser.setFailedLoginAttempts(5);
+        when(userRepository.findByEmailIgnoreCase("test@example.com")).thenReturn(Optional.of(testUser));
+
+        assertThrows(IllegalArgumentException.class, () -> authService.login(request, httpServletRequest));
+        assertNull(testUser.getLockedUntil());
+        assertEquals(0, testUser.getFailedLoginAttempts());
+        verify(loginAttemptService).handleFailedLogin(testUser);
     }
 
     @Test

@@ -8,11 +8,11 @@ import com.medicycle.dto.request.SymptomCheckRequest;
 import com.medicycle.dto.response.SymptomCheckResponse;
 import io.netty.channel.ChannelOption;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.stereotype.Service;
-import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.util.StringUtils;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
@@ -76,12 +76,24 @@ public class HealthAssistantService {
             - If symptoms suggest an emergency, strongly advise calling emergency services immediately
             """;
 
-    public HealthAssistantService(
+    @Autowired
+    HealthAssistantService(GeminiSettings gemini,
             @Value("${llm.api.key:}") String apiKey,
             @Value("${llm.api.url:https://api.openai.com/v1/chat/completions}") String apiUrl,
             @Value("${llm.model:gpt-4o-mini}") String model,
             @Value("${llm.max-tokens:1024}") int maxTokens,
             @Value("${llm.timeout-seconds:15}") int timeoutSeconds,
+            ObjectMapper objectMapper) {
+        this(gemini.keyOr(apiKey), gemini.urlOr(apiUrl), gemini.modelOr(model),
+                maxTokens, timeoutSeconds, objectMapper);
+    }
+
+    public HealthAssistantService(
+            String apiKey,
+            String apiUrl,
+            String model,
+            int maxTokens,
+            int timeoutSeconds,
             ObjectMapper objectMapper) {
         this.apiKey = sanitizeConfigValue(apiKey);
         this.apiUrl = sanitizeConfigValue(apiUrl);
@@ -112,10 +124,10 @@ public class HealthAssistantService {
             String llmResponse = callLlm(request);
             return parseLlmResponse(llmResponse);
         } catch (WebClientResponseException ex) {
-            log.warn("LLM API call failed ({} {}): {}", ex.getStatusCode().value(), ex.getStatusText(), ex.getResponseBodyAsString());
+            log.warn("LLM API call failed (HTTP {})", ex.getStatusCode().value());
             return generateFallbackAnalysis(request);
         } catch (Exception ex) {
-            log.warn("LLM API call failed ({}), using internal fallback", ex.getMessage());
+            log.warn("LLM API call failed ({}), using internal fallback", ex.getClass().getSimpleName());
             return generateFallbackAnalysis(request);
         }
     }
@@ -197,7 +209,7 @@ public class HealthAssistantService {
                     .build();
 
         } catch (Exception e) {
-            log.error("Error parsing LLM response: {}", responseBody, e);
+            log.warn("Could not parse the assistant response");
             return buildErrorResponse("Error processing the AI response. Please try again.");
         }
     }
@@ -243,13 +255,9 @@ public class HealthAssistantService {
     }
 
     private String postGemini(String endpoint, ObjectNode root) throws Exception {
-        String requestUri = UriComponentsBuilder.fromUriString(endpoint)
-                .queryParam("key", apiKey)
-                .build()
-                .toUriString();
-
         String responseBody = webClient.post()
-                .uri(requestUri)
+                .uri(endpoint)
+                .header("x-goog-api-key", apiKey)
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(objectMapper.writeValueAsString(root))
                 .retrieve()
@@ -306,7 +314,8 @@ public class HealthAssistantService {
     }
 
     private boolean isGeminiProvider() {
-        return apiUrl != null && apiUrl.toLowerCase().contains("generativelanguage.googleapis.com");
+        return apiUrl != null && apiUrl.toLowerCase().contains("generativelanguage.googleapis.com")
+                && !apiUrl.contains("/openai/");
     }
 
     private List<String> extractConditions(String text) {

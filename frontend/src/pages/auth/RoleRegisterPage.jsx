@@ -1,3 +1,4 @@
+import AuthProgress from '../../components/common/AuthProgress';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Heart, Package, UserPlus, Loader2 } from 'lucide-react';
@@ -63,6 +64,7 @@ const RoleRegisterPage = ({ role }) => {
               {loading ? 'Creating account…' : 'Create account'}
             </button>
             <p className="mt-5 text-center text-sm text-muted">Already registered? <Link className="font-semibold text-emerald-500 hover:underline" to={isDonor ? '/donor/login' : '/recipient/login'}>Sign in</Link></p>
+            {loading && <AuthProgress />}
           </form>
         </div>
       </main>

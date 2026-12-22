@@ -9,6 +9,7 @@ import com.medicycle.dto.response.ImageVerificationResponse;
 import com.medicycle.dto.response.ImageFieldConfidence;
 import io.netty.channel.ChannelOption;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
@@ -17,7 +18,6 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
-import org.springframework.web.util.UriComponentsBuilder;
 import reactor.netty.http.client.HttpClient;
 
 import java.io.IOException;
@@ -57,7 +57,8 @@ public class MedicineImageAnalysisService {
     private final double lowConfidenceThreshold;
     private final double highConfidenceThreshold;
 
-    public MedicineImageAnalysisService(
+    @Autowired
+    MedicineImageAnalysisService(GeminiSettings gemini,
             @Value("${medicine.analysis.api.key:}") String apiKey,
             @Value("${medicine.analysis.api.url:https://api.openai.com/v1/chat/completions}") String apiUrl,
             @Value("${medicine.analysis.model:gpt-4o-mini}") String model,
@@ -67,6 +68,21 @@ public class MedicineImageAnalysisService {
             @Value("${medicine.analysis.enabled:true}") boolean analysisEnabled,
             @Value("${medicine.analysis.low-confidence-threshold:0.60}") double lowConfidenceThreshold,
             @Value("${medicine.analysis.high-confidence-threshold:0.85}") double highConfidenceThreshold,
+            ObjectMapper objectMapper) {
+        this(gemini.keyOr(apiKey), gemini.urlOr(apiUrl), gemini.modelOr(model),
+                maxTokens, timeoutSeconds, maxImageSize, analysisEnabled, lowConfidenceThreshold, highConfidenceThreshold, objectMapper);
+    }
+
+    public MedicineImageAnalysisService(
+            String apiKey,
+            String apiUrl,
+            String model,
+            int maxTokens,
+            int timeoutSeconds,
+            long maxImageSize,
+            boolean analysisEnabled,
+            double lowConfidenceThreshold,
+            double highConfidenceThreshold,
             ObjectMapper objectMapper) {
         this.apiKey = sanitizeConfigValue(apiKey);
         this.apiUrl = sanitizeConfigValue(apiUrl);
@@ -104,11 +120,11 @@ public class MedicineImageAnalysisService {
             try {
                 response = parse(callVision(image), suppliedName, suppliedDosage);
             } catch (WebClientResponseException ex) {
-                log.warn("Medicine image analysis failed ({} {}): {}", ex.getStatusCode().value(), ex.getStatusText(), ex.getResponseBodyAsString());
+                log.warn("Medicine image analysis failed (HTTP {})", ex.getStatusCode().value());
                 warnings.add("AI image analysis could not be completed; please verify the label manually.");
                 response = fallback(suppliedName, suppliedDosage, warnings);
             } catch (Exception ex) {
-                log.warn("Medicine image analysis failed: {}", ex.getMessage());
+                log.warn("Medicine image analysis failed: {}", ex.getClass().getSimpleName());
                 warnings.add("AI image analysis could not be completed; please verify the label manually.");
                 response = fallback(suppliedName, suppliedDosage, warnings);
             }
@@ -179,12 +195,8 @@ public class MedicineImageAnalysisService {
     }
 
     private String postGeminiVision(String endpoint, ObjectNode root) throws Exception {
-        String requestUri = UriComponentsBuilder.fromUriString(endpoint)
-                .queryParam("key", apiKey)
-                .build()
-                .toUriString();
-
-        String body = webClient.post().uri(requestUri)
+        String body = webClient.post().uri(endpoint)
+                .header("x-goog-api-key", apiKey)
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(objectMapper.writeValueAsString(root))
                 .retrieve()
@@ -230,8 +242,8 @@ public class MedicineImageAnalysisService {
         fieldConfidence.put("batchNumber", batchField);
         fieldConfidence.put("manufacturer", manufacturerField);
         fieldConfidence.put("requiresPrescription", prescriptionField);
-        String expiry = validDate(expiryField == null ? null : expiryField.getValue());
-        Integer quantity = validQuantity(parseInteger(quantityField == null ? null : quantityField.getValue()));
+        String expiry = validDate(valueIfPrefillable(expiryField));
+        Integer quantity = validQuantity(parseInteger(valueIfPrefillable(quantityField)));
         Double confidence = validConfidence(readNumber(json, "overallConfidence", -1));
         boolean packagingAvailable = json.path("packagingAvailable").asBoolean(true);
         List<String> fields = new ArrayList<>();
@@ -332,7 +344,7 @@ public class MedicineImageAnalysisService {
             return null;
         }
     }
-    private Integer validQuantity(int value) { return value > 0 && value <= 100000 ? value : null; }
+    private Integer validQuantity(Integer value) { return value != null && value > 0 && value <= 100000 ? value : null; }
     private Double validConfidence(double value) { return value >= 0 && value <= 1 ? value : null; }
 
     private ImageFieldConfidence readField(JsonNode root, String key) {
@@ -355,7 +367,7 @@ public class MedicineImageAnalysisService {
     private Integer parseInteger(String value) {
         try {
             if (value == null) return null;
-            String digits = value.replaceAll("[^0-9-]", "");
+            String digits = value.trim();
             return digits.isBlank() ? null : Integer.valueOf(digits);
         } catch (NumberFormatException ignored) {
             return null;

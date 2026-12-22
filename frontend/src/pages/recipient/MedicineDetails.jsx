@@ -1,3 +1,4 @@
+import PrescriptionScan from './PrescriptionScan';
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getMedicineById } from '../../services/medicineService';
@@ -159,6 +160,7 @@ const MedicineDetails = () => {
                       accept="image/*,.pdf"
                       maxSize={2}
                     />
+                    <PrescriptionScan file={prescription} />
                   </div>
                 )}
 

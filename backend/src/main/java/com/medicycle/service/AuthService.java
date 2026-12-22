@@ -28,6 +28,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -258,38 +259,31 @@ public class AuthService {
         }
 
         String cleanEmail = request.getEmail() != null ? request.getEmail().trim().toLowerCase() : "";
-        User user = userRepository.findByEmailIgnoreCase(cleanEmail).orElse(null);
-
-        if (user != null && user.getLockedUntil() != null) {
-            if (LocalDateTime.now().isBefore(user.getLockedUntil())) {
-                long minutesRemaining = java.time.Duration.between(LocalDateTime.now(), user.getLockedUntil())
-                        .toMinutes();
-                throw new LockedException("Account is locked. Try again in " + minutesRemaining + " minutes.");
-            } else {
-                user.setLockedUntil(null);
-                user.setFailedLoginAttempts(0);
-                userRepository.save(user);
-            }
-        }
-
+        User user;
         try {
-            authenticationManager.authenticate(
+            var authenticated = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(cleanEmail,
                             request.getPassword() != null ? request.getPassword().trim() : ""));
-        } catch (Exception e) {
-            if (user != null) {
-                loginAttemptService.handleFailedLogin(user);
-            }
+            // The authentication provider has already loaded the user and checked the lock.
+            user = ((UserPrincipal) authenticated.getPrincipal()).getUser();
+        } catch (LockedException locked) {
+            throw new LockedException("Account is locked. Please try again later.");
+        } catch (BadCredentialsException invalid) {
+            userRepository.findByEmailIgnoreCase(cleanEmail).ifPresent(account -> {
+                if (account.getLockedUntil() != null && account.getLockedUntil().isBefore(LocalDateTime.now())) {
+                    account.setLockedUntil(null);
+                    account.setFailedLoginAttempts(0);
+                }
+                loginAttemptService.handleFailedLogin(account);
+            });
             throw new IllegalArgumentException("Invalid email or password");
         }
 
-        if (user == null) {
-            user = userRepository.findByEmail(request.getEmail())
-                    .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        if (user.getLockedUntil() != null || !Integer.valueOf(0).equals(user.getFailedLoginAttempts())) {
+            user.setLockedUntil(null);
+            user.setFailedLoginAttempts(0);
+            userRepository.save(user);
         }
-
-        user.setFailedLoginAttempts(0);
-        userRepository.save(user);
         rateLimiterService.resetLoginBucket(clientIp);
 
         boolean twoFactorRequired = twoFactorService.isTotpEnabled(user);

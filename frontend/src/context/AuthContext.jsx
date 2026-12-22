@@ -6,6 +6,21 @@ import {
   updateLocation as apiUpdateLocation,
 } from '../services/userService';
 
+// Start the public status request while visitors fill in their credentials.
+// Share the in-flight request across StrictMode mounts and reuse its result at sign-in.
+let statusRequest;
+function loadTestingStatus() {
+  if (!statusRequest) {
+    statusRequest = api.get('/auth/testing/status', { timeout: 90000 })
+      .then(({ data }) => Boolean(data.enabled))
+      .catch(() => {
+        statusRequest = undefined;
+        return false;
+      });
+  }
+  return statusRequest;
+}
+
 const buildUserInfoFromResult = (result) => ({
   userId: result.id,
   name: result.name,
@@ -90,12 +105,9 @@ export const AuthProvider = ({ children }) => {
   }, [user]);
 
   useEffect(() => {
-    if (!user?.userId) return;
-    const controller = new AbortController();
-    api.get('/auth/testing/status', { signal: controller.signal })
-      .then((res) => setTestingModeEnabled(Boolean(res.data?.enabled)))
-      .catch(() => { if (!controller.signal.aborted) setTestingModeEnabled(false); });
-    return () => controller.abort();
+    let active = true;
+    loadTestingStatus().then(enabled => { if (active) setTestingModeEnabled(enabled); });
+    return () => { active = false; };
   }, [user?.userId]);
 
   const login = async (email, password, rememberMe = false) => {

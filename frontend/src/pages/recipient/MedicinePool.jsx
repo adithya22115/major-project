@@ -1,3 +1,4 @@
+import PrescriptionScan from './PrescriptionScan';
 import UploadPreview from '../../components/common/UploadPreview';
 import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -164,6 +165,7 @@ const MedicinePool = () => {
               onChange={handleSearchChange}
               placeholder="Search medicines..."
             />
+            <PrescriptionScan onSearch={handleSearchChange} />
           </div>
           <div className="sm:w-48 relative">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">

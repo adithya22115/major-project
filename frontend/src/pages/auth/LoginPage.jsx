@@ -1,3 +1,4 @@
+import AuthProgress from '../../components/common/AuthProgress';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
@@ -244,12 +245,13 @@ const LoginPage = ({ role }) => {
                   } disabled:opacity-60`}
                 >
                   {loading ? (
-                    <Loader2 className="h-5 w-5 animate-spin" />
+                    <><Loader2 className="h-5 w-5 animate-spin" /> {needsCode ? 'Verifying…' : 'Signing in…'}</>
                   ) : (
                     <><LogIn className="h-5 w-5" /> {needsCode ? 'Verify code' : 'Sign In'}</>
                   )}
                 </button>
 
+                {loading && <AuthProgress />}
               </form>
             </div>
 

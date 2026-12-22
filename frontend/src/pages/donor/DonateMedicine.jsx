@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { analyzeMedicineImage, createDonation } from '../../services/donationService';
 import FileUpload from '../../components/common/FileUpload';
@@ -27,6 +27,8 @@ const DonateMedicine = () => {
   });
 
   const [images, setImages] = useState([]);
+  const scanVersion = useRef(0);
+  const [printedText, setPrintedText] = useState('');
   const [previewUrl, setPreviewUrl] = useState('');
   const [scanMessage, setScanMessage] = useState('');
 
@@ -83,47 +85,69 @@ const DonateMedicine = () => {
     }
   };
 
-  const handleAnalyzeImage = async () => {
+  const changeImages = files => {
+    scanVersion.current++;
+    setImages(files);
+    setAnalyzing(false);
+    setFieldConfidence({});
+    setPrintedText('');
+    setImageDecision(null);
+    setScanMessage('');
+  };
+
+  const handleAnalyzeImage = async (useCloud = false) => {
     if (!images[0]) {
       toast.error('Upload a medicine photo first');
       return;
     }
+    const version = ++scanVersion.current;
     setAnalyzing(true);
+    setFieldConfidence({});
+    setPrintedText('');
+    setImageDecision(null);
+    setScanMessage('');
     try {
-      const result = await analyzeMedicineImage(images[0], formData.medicineName, formData.dosage);
-      const extracted = result.extractedFields || result;
+      let extracted;
+      if (useCloud) {
+        const result = await analyzeMedicineImage(images[0], formData.medicineName, formData.dosage);
+        if (version !== scanVersion.current) return;
+        if (!result.analysisAvailable) {
+          setScanMessage('Online analysis is unavailable. Try Scan Medicine on this device or enter the details manually.');
+          return;
+        }
+        if (!result.packagingAvailable) {
+          setScanMessage('No readable package detected. Try Scan Medicine on this device or enter the details manually.');
+          return;
+        }
+        extracted = result;
+        setImageDecision(result.decision);
+        setFieldConfidence(result.fieldConfidence || {});
+        setScanMessage([...(result.warnings || []), 'Check each suggestion against the label before submitting.'].join(' '));
+      } else {
+        const { readPrintedText, readLabel } = await import('../../services/labelOcr');
+        const text = await readPrintedText(images[0]);
+        if (version !== scanVersion.current) return;
+        setPrintedText(text);
+        extracted = readLabel(text);
+        setScanMessage(text
+          ? 'Review the printed text below. Only empty fields with a matching label were filled.'
+          : 'No readable text found. Try a clearer photo or enter the details manually.');
+      }
       setFormData(prev => ({
         ...prev,
-        medicineName: prev.medicineName || extracted.medicineName || prev.medicineName,
-        manufacturer: prev.manufacturer || extracted.manufacturer || prev.manufacturer,
-        dosage: prev.dosage || extracted.dosage || prev.dosage,
-        quantity: extracted.quantity != null ? String(extracted.quantity) : prev.quantity,
-        expiryDate: extracted.expiryDate ? extracted.expiryDate.slice(0, 7) : prev.expiryDate,
-        manufactureDate: extracted.manufactureDate ? extracted.manufactureDate.slice(0, 7) : prev.manufactureDate,
-        batchNumber: extracted.batchNumber || prev.batchNumber,
-        requiresPrescription: extracted.requiresPrescription != null
-          ? (prev.requiresPrescription || extracted.requiresPrescription)
-          : prev.requiresPrescription,
+        medicineName: prev.medicineName || extracted.medicineName || '',
+        manufacturer: prev.manufacturer || extracted.manufacturer || '',
+        dosage: prev.dosage || extracted.dosage || '',
+        quantity: prev.quantity || String(extracted.quantity ?? ''),
+        expiryDate: prev.expiryDate || extracted.expiryDate?.slice(0, 7) || '',
+        manufactureDate: prev.manufactureDate || extracted.manufactureDate?.slice(0, 7) || '',
+        batchNumber: prev.batchNumber || extracted.batchNumber || '',
+        requiresPrescription: prev.requiresPrescription || extracted.requiresPrescription === true,
       }));
-      setImageDecision(result.decision || null);
-      setFieldConfidence(result.fieldConfidence || {});
-      setScanMessage(result.analysisAvailable
-        ? 'Review every detected value. AI extraction is advisory and pharmacy verification remains required.'
-        : 'Automatic detection was unsuccessful. Continue with manual entry; the uploaded image remains available.');
-      if (result.expiryExpired) {
-        toast.error('The extracted expiry appears expired. Review it manually before submitting.');
-      } else if (result.decision === 'MANUAL_VERIFICATION') {
-        toast('Some fields need manual confirmation. You can continue editing the form.', { icon: '!' });
-      }
-      if (result.warning || result.mismatchWarning) {
-        toast.error(result.warning || result.mismatchWarning);
-      } else {
-        toast.success(`Image analyzed (${Math.round((result.confidence || 0) * 100)}% confidence). Review the fields before submitting.`);
-      }
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Could not analyze the image. You can enter the details manually.');
+    } catch {
+      if (version === scanVersion.current) setScanMessage('Unable to read the image. Try again or enter the details manually.');
     } finally {
-      setAnalyzing(false);
+      if (version === scanVersion.current) setAnalyzing(false);
     }
   };
 
@@ -246,13 +270,13 @@ const DonateMedicine = () => {
             <label className={labelClass}>Medicine Photos (Optional, helps verification)</label>
             <p className="text-xs text-subtle mb-3">Upload clear photos showing the medicine name, batch number, and expiry date.</p>
             <FileUpload
-              onFileSelect={(files) => setImages(files)}
+              onFileSelect={changeImages}
               accept="image/*"
               multiple={true}
               maxSize={5}
               capture="environment"
             />
-            {images[0] && (
+            {images[0] && previewUrl && (
               <div className="mt-4 flex items-center gap-4 rounded-lg border border-theme bg-surface2/40 p-3">
                 <img
                   src={previewUrl}
@@ -267,13 +291,23 @@ const DonateMedicine = () => {
             )}
             <button
               type="button"
-              onClick={handleAnalyzeImage}
+              onClick={() => handleAnalyzeImage()}
               disabled={analyzing || images.length === 0}
               className="mt-3 px-4 py-2 border border-emerald-600 text-emerald-700 dark:text-emerald-400 rounded-lg font-medium hover:bg-emerald-50 dark:hover:bg-emerald-500/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {analyzing ? 'Analyzing Medicine Image...' : 'Scan Medicine'}
             </button>
-            {scanMessage && <p className="text-sm text-muted mt-3">{scanMessage}</p>}
+            <button type="button" disabled={analyzing || !images.length}
+              onClick={() => handleAnalyzeImage(true)}
+              className="mt-3 ml-2 px-3 py-2 font-medium text-sm rounded-lg border border-theme text-primary disabled:opacity-50">
+              Scan with Gemini
+            </button>
+            <p className="mt-2 text-xs text-muted">Scan Medicine reads printed English on this device. Scan with Gemini sends the first photo for online analysis. Use a package photo without personal details.</p>
+            {scanMessage && <p role="status" className="text-sm text-muted mt-3">{scanMessage}</p>}
+            {printedText && <details className="mt-2 text-sm text-primary">
+              <summary className="cursor-pointer">Detected text</summary>
+              <p className="whitespace-pre-wrap break-words mt-2">{printedText}</p>
+            </details>}
             {Object.keys(fieldConfidence).length > 0 && (
               <div className="mt-3 flex flex-wrap gap-2">
                 {Object.entries(fieldConfidence).filter(([, field]) => field?.value).map(([field, detail]) => {
@@ -306,22 +340,13 @@ const DonateMedicine = () => {
                 Continue with Manual Entry
               </button>
             )}
-            {images[0] && !analyzing && (
-              <button
-                type="button"
-                onClick={handleAnalyzeImage}
-                className="mt-3 px-3 py-1.5 rounded-lg border border-emerald-600/40 text-emerald-700 dark:text-emerald-400 text-sm"
-              >
-                Try Scanning Again
-              </button>
-            )}
             {imageDecision && (
               <div className={`mt-3 rounded-lg border p-3 text-sm ${imageDecision === 'CONTINUE' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
                   : imageDecision === 'REJECT' ? 'border-red-500/30 bg-red-500/10 text-red-400'
                     : 'border-amber-500/30 bg-amber-500/10 text-amber-400'
                 }`}>
-                {imageDecision === 'CONTINUE' && 'Packaging found. Expiry is valid. Continue with pharmacist verification.'}
-                {imageDecision === 'REJECT' && 'The extracted expiry appears expired. Review it manually; pharmacy verification remains authoritative.'}
+                {imageDecision === 'CONTINUE' && 'Check the suggested expiry against the package before pharmacy review.'}
+                {imageDecision === 'REJECT' && 'The scanned expiry appears to have passed. Check the printed date.'}
                 {imageDecision === 'MANUAL_VERIFICATION' && 'Packaging or expiry could not be read. Submit only for manual pharmacist verification.'}
               </div>
             )}

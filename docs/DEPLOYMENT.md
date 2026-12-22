@@ -33,7 +33,15 @@ Set `APP_BASE_URL` and `APP_CORS_ALLOWED_ORIGINS` to the real HTTPS origin. Do n
 
 Set `VITE_GOOGLE_MAPS_API_KEY` to a browser-restricted Google Maps key. Enable Maps JavaScript API, Directions API, and Geocoding API, and restrict the key to the production HTTPS origin. This key is delivered to the browser by design; do not use a server-side unrestricted Maps credential in frontend configuration.
 
-For medicine scanning, configure the optional OpenAI-compatible vision provider with `MEDICINE_ANALYSIS_API_KEY`, `MEDICINE_ANALYSIS_API_URL`, `MEDICINE_ANALYSIS_MODEL`, `MEDICINE_OCR_ENABLED`, `MEDICINE_OCR_LOW_CONFIDENCE_THRESHOLD`, and `MEDICINE_OCR_CONFIDENCE_THRESHOLD`. If the key is blank, scanning returns a controlled manual-entry fallback and donation submission remains available.
+### Gemini and scanning
+
+Set `GEMINI_API_KEY` in the backend service environment and redeploy. On Render, use **medicycle-api → Environment**. Keep this value out of the frontend and source control. If needed, set `GEMINI_MODEL` to an available model that accepts text and images. It defaults to `gemini-helium`. A dedicated key selects Google's chat completions endpoint for the work assistant, health assistant and online package scan. Without that key, the existing `LLM_*` and `MEDICINE_ANALYSIS_*` options still apply.
+
+Local scanning uses OCR assets in the frontend build. Keep the `ocr` directory alongside `assets`. Setting `MEDICINE_OCR_ENABLED=false` disables online image requests. Prescription text recognition stays in the browser. Submitting a prescription still uploads the original document.
+
+### Checking Neon accounts
+
+Use [the read-only account summary](neon-account-summary.sql) on the same Neon branch and database as the deployed backend. Donors and recipients share `users` and join to `roles` using `role_id`. The donation and request tables reference these users directly. A registered account may have no activity yet.
 
 ### Gmail for password resets
 

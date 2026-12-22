@@ -1,3 +1,4 @@
+import AuthProgress from '../../components/common/AuthProgress';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
@@ -122,6 +123,7 @@ const DeliveryPartnerRegisterPage = () => {
                 </Link>
               </div>
             </div>
+            {loading && <AuthProgress />}
           </form>
         </div>
       </main>
