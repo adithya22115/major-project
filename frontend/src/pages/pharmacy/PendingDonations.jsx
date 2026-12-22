@@ -115,16 +115,16 @@ const PendingDonations = () => {
   };
 
   /* ─── Fetch donations ─── */
-  const fetchPendingDonations = useCallback(async () => {
+  const fetchPendingDonations = useCallback(async (focusId = id) => {
     try {
       setLoading(true);
       const data = await getDonations();
       const list = Array.isArray(data) ? data : [];
       setAllDonations(list);
 
-      // If URL has an ID, select that donation
-      if (id) {
-        const found = list.find(d => String(d.id) === String(id));
+      // Keep the approved batch and its QR selected when the queue refreshes.
+      if (focusId) {
+        const found = list.find(d => String(d.id) === String(focusId));
         if (found) {
           handleSelectDonation(found);
           if (found.status === 'APPROVED') {
@@ -133,7 +133,7 @@ const PendingDonations = () => {
         } else {
           // Attempt direct fetch
           try {
-            const single = await getDonationById(id);
+            const single = await getDonationById(focusId);
             if (single) {
               setAllDonations(prev => [single, ...prev.filter(d => d.id !== single.id)]);
               handleSelectDonation(single);
@@ -208,7 +208,7 @@ const PendingDonations = () => {
         setSelectedDonation(null);
       }
       setRemarks('');
-      await fetchPendingDonations();
+      await fetchPendingDonations(status === 'APPROVED' ? selectedDonation.id : null);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to verify donation');
     } finally {
@@ -279,7 +279,7 @@ const PendingDonations = () => {
       }));
       setFilterTab('APPROVED');
       setRemarks('');
-      await fetchPendingDonations();
+      await fetchPendingDonations(selectedDonation.id);
       toast.success('Dispensing QR code created successfully!');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed during approval or QR creation');
