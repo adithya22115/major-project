@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { getRequests, updateRequestStatus, approveRequestForQr } from '../../services/requestService';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
@@ -19,18 +19,13 @@ const PharmacyRequests = () => {
   const [scanLoading, setScanLoading] = useState(false);
   const [scanResult, setScanResult] = useState(null);
   const [manualQrCode, setManualQrCode] = useState('');
+  const submittingQr = useRef(false);
   const [rejectModal, setRejectModal] = useState(null);
   const [rejectRemarks, setRejectRemarks] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
 
   useEffect(() => {
     fetchRequests();
-  }, []);
-
-  useEffect(() => () => {
-    const scanner = window.__medicycleQrScanner;
-    if (scanner) scanner.stop().catch(() => {}).finally(() => scanner.clear());
-    window.__medicycleQrScanner = null;
   }, []);
 
   const fetchRequests = async () => {
@@ -89,23 +84,17 @@ const PharmacyRequests = () => {
   };
 
   const closeScanner = () => {
-    const scanner = window.__medicycleQrScanner;
-    if (scanner) scanner.stop().catch(() => {}).finally(() => scanner.clear());
-    window.__medicycleQrScanner = null;
     setScanRequest(null);
     setScanError('');
     setManualQrCode('');
   };
 
   const submitQrToken = async (qrText, request) => {
+    if (submittingQr.current) return;
+    submittingQr.current = true;
     setScanLoading(true);
     setScanError('');
     try {
-      const scanner = window.__medicycleQrScanner;
-      if (scanner) {
-        await scanner.stop().catch(() => {});
-        window.__medicycleQrScanner = null;
-      }
       const result = await scanDonationQr(qrText, request.id);
       setScanResult(result);
       toast.success('QR verified. Medicine dispensed successfully.');
@@ -115,6 +104,7 @@ const PharmacyRequests = () => {
     } catch (err) {
       setScanError(err.response?.data?.message || 'QR does not match this request.');
     } finally {
+      submittingQr.current = false;
       setScanLoading(false);
     }
   };
@@ -144,34 +134,33 @@ const PharmacyRequests = () => {
     setScanRequest(request);
     setScanError('');
     setScanResult(null);
-    setTimeout(() => {
-      const container = document.getElementById('donation-qr-reader');
-      if (container) container.innerHTML = '';
-      const scanner = new Html5Qrcode('donation-qr-reader');
-      window.__medicycleQrScanner = scanner;
-      scanner.start(
+  };
+
+  useEffect(() => {
+    if (!scanRequest || scanLoading || scanError) return;
+    let closed = false;
+    const scanner = new Html5Qrcode('donation-qr-reader');
+    const start = async () => {
+      await scanner.start(
         { facingMode: 'environment' },
         { fps: 10, qrbox: { width: 220, height: 220 } },
-        async (decodedText) => {
-          await scanner.stop();
-          window.__medicycleQrScanner = null;
-          setScanLoading(true);
-          try {
-            const result = await scanDonationQr(decodedText, request.id);
-            setScanResult(result);
-            toast.success('QR verified. Medicine dispensed successfully.');
-            setScanRequest(null);
-            fetchRequests();
-          } catch (err) {
-            setScanError(err.response?.data?.message || 'QR does not match this request.');
-          } finally {
-            setScanLoading(false);
-          }
+        (decodedText) => {
+          if (!closed) submitQrToken(decodedText, scanRequest);
         },
         () => {}
-      ).catch(() => setScanError('Camera permission was denied or no camera is available.'));
-    }, 100);
-  };
+      );
+    };
+    const ready = start().catch(() => {
+      if (!closed) setScanError('Camera permission was denied or no camera is available. You can still paste a QR code.');
+    });
+    return () => {
+      closed = true;
+      // Camera permission may still be pending when the user submits a code manually.
+      ready.then(() => {
+        if (scanner.isScanning) return scanner.stop();
+      }).catch(() => {});
+    };
+  }, [scanRequest, scanLoading, scanError]);
 
   if (loading) return <LoadingSpinner />;
 

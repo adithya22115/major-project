@@ -84,8 +84,14 @@ const DeliveryDashboard = () => {
   const handleAdvance = async (id, status) => {
     setAdvancing(id);
     try {
-      await updateDeliveryStatus(id, status);
-      toast.success(status === 'IN_TRANSIT' ? 'Pickup confirmed.' : 'Arrival confirmed. Awaiting pharmacy receipt.');
+      const delivery = await updateDeliveryStatus(id, status);
+      if (status === 'IN_TRANSIT') {
+        toast.success('Pickup confirmed.');
+      } else {
+        toast.success(delivery.deliveryType === 'DONOR_TO_PHARMACY'
+          ? 'Arrival confirmed. Awaiting pharmacy receipt.'
+          : 'Delivery to recipient confirmed.');
+      }
       await refresh();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not update the delivery status.');

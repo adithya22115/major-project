@@ -68,7 +68,8 @@ public interface DeliveryRepository extends JpaRepository<Delivery, Long> {
             "AND d.status = com.medicycle.enums.DeliveryStatus.AVAILABLE")
     int cancelExpiredDonationDeliveries(@Param("today") java.time.LocalDate today);
 
-    @Modifying
+    // The atomic claim bypasses the delivery already loaded by acceptDelivery.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Transactional
     @Query("UPDATE Delivery d SET d.assignedPartner = :partner, " +
             "d.status = com.medicycle.enums.DeliveryStatus.ASSIGNED, " +

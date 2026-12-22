@@ -4,26 +4,17 @@ import { Clock, RefreshCw, LogOut, ShieldAlert, ArrowLeft } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import Navbar from '../../components/common/Navbar';
 import { useAuth } from '../../hooks/useAuth';
-import api from '../../services/api';
 
 const DeliveryPendingPage = () => {
-  const { user, logout, setUser } = useAuth();
+  const { logout, refreshUser } = useAuth();
   const [checking, setChecking] = useState(false);
   const navigate = useNavigate();
 
   const handleCheckStatus = async () => {
     setChecking(true);
     try {
-      const response = await api.get('/users/profile/me');
-      const latestUser = response.data;
-      if (latestUser && latestUser.isVerified) {
-        const updated = {
-          ...user,
-          verified: true,
-          isVerified: true,
-        };
-        localStorage.setItem('user', JSON.stringify(updated));
-        if (setUser) setUser(updated);
+      const latestUser = await refreshUser();
+      if (latestUser.verified) {
         toast.success('Your account has been verified! Welcome to MediCycle Delivery.');
         navigate('/delivery/dashboard', { replace: true });
       } else {

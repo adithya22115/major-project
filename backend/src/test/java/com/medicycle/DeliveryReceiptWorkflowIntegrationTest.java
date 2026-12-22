@@ -102,7 +102,9 @@ class DeliveryReceiptWorkflowIntegrationTest {
                 () -> deliveryService.getReceiptQr(delivery.getId(), pharmacy.getId()));
 
         // 3. Agent claims, collects and hands over.
-        deliveryService.acceptDelivery(delivery.getId(), partner.getId());
+        var claimed = deliveryService.acceptDelivery(delivery.getId(), partner.getId());
+        assertEquals(DeliveryStatus.ASSIGNED, claimed.getStatus());
+        assertEquals(partner.getId(), claimed.getAssignedPartnerId());
         deliveryService.updateStatus(delivery.getId(), partner.getId(), statusRequest(DeliveryStatus.IN_TRANSIT));
         assertEquals(DeliveryStatus.IN_TRANSIT, deliveryRepository.findById(delivery.getId()).orElseThrow().getStatus());
         deliveryService.updateStatus(delivery.getId(), partner.getId(), statusRequest(DeliveryStatus.DELIVERED));

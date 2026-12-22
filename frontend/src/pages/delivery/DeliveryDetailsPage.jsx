@@ -73,6 +73,7 @@ const DeliveryDetailsPage = () => {
 
   if (loading) return <LoadingSpinner />;
   if (!delivery) return <div className="text-center text-muted">Delivery not found or no longer assigned to you.</div>;
+  const toPharmacy = delivery.deliveryType === 'DONOR_TO_PHARMACY';
   return (
     <div className="max-w-4xl space-y-5">
       <Link to="/delivery/dashboard" className="text-blue-400 text-sm">← Back to dashboard</Link>
@@ -136,13 +137,13 @@ const DeliveryDetailsPage = () => {
         )}
         {delivery.status === 'DELIVERED' && (
           <p className="text-sm text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-3">
-            Handed over at the pharmacy. The pharmacist is verifying the medicine and confirming receipt.
+            {toPharmacy ? 'Handed over at the pharmacy.' : 'Delivered to the recipient.'}
           </p>
         )}
       </div>
       <div className="bg-surface border border-theme rounded-2xl p-4">
         <h2 className="text-lg font-semibold text-primary mb-3">
-          {delivery.status === 'ASSIGNED' ? 'Navigate to pickup' : 'Navigate to recipient'}
+          {delivery.status === 'ASSIGNED' ? 'Navigate to pickup' : toPharmacy ? 'Route to pharmacy' : 'Route to recipient'}
         </h2>
         <DeliveryMap
           pickupAddress={`${delivery.pickupAddress}, ${delivery.pickupCity || ''}`}
