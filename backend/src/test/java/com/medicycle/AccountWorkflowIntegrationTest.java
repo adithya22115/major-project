@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.medicycle.entity.User;
 import com.medicycle.repository.UserRepository;
+import com.medicycle.repository.PasswordResetTokenRepository;
 import com.medicycle.security.TwoFactorService;
 import com.medicycle.service.EmailService;
 import dev.samstevens.totp.code.DefaultCodeGenerator;
@@ -38,6 +39,7 @@ class AccountWorkflowIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired UserRepository users;
+    @Autowired PasswordResetTokenRepository resetTokens;
     @Autowired TwoFactorService twoFactor;
     @MockitoBean EmailService mail;
 
@@ -67,8 +69,43 @@ class AccountWorkflowIntegrationTest {
     }
 
     @Test
+    void missingSenderRejectsRequestWithoutCreatingOrReplacingLinks() throws Exception {
+        register("DONOR");
+        when(mail.isConfigured()).thenReturn(true);
+        submit("forgot-password", Map.of("email", EMAIL));
+        ArgumentCaptor<String> link = ArgumentCaptor.forClass(String.class);
+        verify(mail).sendPasswordResetEmail(eq(EMAIL), eq(NAME), link.capture());
+        long count = resetTokens.count();
+        clearInvocations(mail);
+        when(mail.isConfigured()).thenReturn(false);
+        for (String address : new String[]{EMAIL, "unregistered@example.test"}) {
+            mvc.perform(post("/api/auth/forgot-password").contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsBytes(Map.of("email", address))))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.message").value("Password reset emails are temporarily unavailable. Please try again later."));
+        }
+        assertEquals(count, resetTokens.count());
+        assertTrue(resetTokens.findByToken(link.getValue()).orElseThrow().isValid());
+        verify(mail, never()).sendPasswordResetEmail(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void configuredSenderAcknowledgesRequestsWithoutConfirmingDelivery() throws Exception {
+        register("DONOR");
+        when(mail.isConfigured()).thenReturn(true);
+        for (String address : new String[]{"unregistered@example.test", EMAIL}) {
+            mvc.perform(post("/api/auth/forgot-password").contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsBytes(Map.of("email", address))))
+                    .andExpect(status().isAccepted())
+                    .andExpect(jsonPath("$.message").value("Request received. If the address is registered, check your inbox for a password reset link."));
+        }
+        verify(mail, times(1)).sendPasswordResetEmail(anyString(), anyString(), anyString());
+    }
+
+    @Test
     void passwordResetLoginAndSessionRenewal() throws Exception {
         register("DONOR");
+        when(mail.isConfigured()).thenReturn(true);
         submit("forgot-password", Map.of("email", EMAIL));
         ArgumentCaptor<String> link = ArgumentCaptor.forClass(String.class);
         verify(mail).sendPasswordResetEmail(eq(EMAIL), eq(NAME), link.capture());

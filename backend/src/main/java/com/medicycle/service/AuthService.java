@@ -480,12 +480,18 @@ public class AuthService {
     }
 
     @Transactional
-    public void forgotPassword(String email) {
-        String normalizedEmail = email.trim().toLowerCase();
+    public boolean forgotPassword(String email) {
+        // Check the sender before looking up an account or replacing a working link.
+        if (!emailService.isConfigured()) {
+            log.warn("Password reset unavailable because Gmail OAuth configuration is incomplete");
+            return false;
+        }
 
-        User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "No account found with email: " + normalizedEmail));
+        User user = userRepository.findByEmailIgnoreCase(email.trim()).orElse(null);
+        if (user == null) {
+            // Give the same acknowledgement for all addresses when email is configured.
+            return true;
+        }
 
         passwordResetTokenRepository.deleteByUser(user);
 
@@ -504,7 +510,8 @@ public class AuthService {
         auditService.log(user, "PASSWORD_RESET_REQUESTED",
                 "User", user.getId());
 
-        log.info("Password reset requested for an existing account");
+        log.info("Password reset email queued");
+        return true;
     }
 
     @Transactional
@@ -536,7 +543,7 @@ public class AuthService {
         refreshTokenRepository.revokeAllByUser(user, LocalDateTime.now());
 
         auditService.log(user, "PASSWORD_RESET_COMPLETED", "User", user.getId());
-        log.info("Password reset completed for user: {} ({})", user.getName(), user.getEmail());
+        log.info("Password reset completed");
     }
 
     private void savePasswordHistory(User user, String encodedPassword) {

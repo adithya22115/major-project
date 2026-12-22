@@ -29,11 +29,22 @@ Edit `.env` and replace every placeholder. Generate strong secrets instead of in
 openssl rand -base64 64
 ```
 
-Set `APP_BASE_URL` and `APP_CORS_ALLOWED_ORIGINS` to the real HTTPS origin. Do not use `*` for CORS in production. Configure SMTP if verification, password reset, and appointment email notifications are required.
+Set `APP_BASE_URL` and `APP_CORS_ALLOWED_ORIGINS` to the real HTTPS origin. Do not use `*` for CORS in production. Set up [Gmail for password resets](#gmail-for-password-resets) to enable verification, password reset and appointment emails.
 
 Set `VITE_GOOGLE_MAPS_API_KEY` to a browser-restricted Google Maps key. Enable Maps JavaScript API, Directions API, and Geocoding API, and restrict the key to the production HTTPS origin. This key is delivered to the browser by design; do not use a server-side unrestricted Maps credential in frontend configuration.
 
 For medicine scanning, configure the optional OpenAI-compatible vision provider with `MEDICINE_ANALYSIS_API_KEY`, `MEDICINE_ANALYSIS_API_URL`, `MEDICINE_ANALYSIS_MODEL`, `MEDICINE_OCR_ENABLED`, `MEDICINE_OCR_LOW_CONFIDENCE_THRESHOLD`, and `MEDICINE_OCR_CONFIDENCE_THRESHOLD`. If the key is blank, scanning returns a controlled manual-entry fallback and donation submission remains available.
+
+### Gmail for password resets
+
+MediCycle sends email through the Gmail API. On Render, set the following variables in the backend service's [Environment settings](https://render.com/docs/configure-environment-variables). For Docker Compose, use the private `.env` file. Keep these values out of browser bundles, source control, chat and logs.
+
+1. [Enable the Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com) in the Google Cloud project. [Configure consent](https://developers.google.com/workspace/guides/configure-oauth-consent) for the sender with the single [Gmail send scope](https://developers.google.com/workspace/gmail/api/auth/scopes) `https://www.googleapis.com/auth/gmail.send`. For external testing, add the sending account as a test user.
+2. [Create a web OAuth client](https://developers.google.com/workspace/guides/create-credentials). When using [Google OAuth Playground](https://developers.google.com/oauthplayground/), register `https://developers.google.com/oauthplayground` as the redirect URI. Select **Use your own OAuth credentials** and offline access, then authorize the sender and exchange the code. Use the refresh token for backend access.
+3. Configure `GMAIL_FROM_EMAIL` with the authorized sender address and set `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` and `GMAIL_REFRESH_TOKEN` from that same client. Set `APP_BASE_URL` to the public frontend origin so the link opens the reset form.
+4. Deploy, request a reset for your own test account and verify that the email arrives. The API returns HTTP 503 when the sender settings are incomplete. HTTP 202 acknowledges a request and does not guarantee delivery. A new request replaces the previous link for the same account. Links expire after one hour.
+
+Google [expires refresh tokens after seven days](https://developers.google.com/identity/protocols/oauth2#expiration) for external apps in Testing using the Gmail send scope. Complete publication and applicable verification, then reauthorize the sender before relying on delivery in production.
 
 ## 3. Start the stack
 
@@ -93,10 +104,10 @@ Do not run `docker compose down -v` during normal maintenance; that removes the 
 ## 6. Production checklist
 
 - Use HTTPS before accepting real accounts or uploaded documents.
-- Keep `.env`, database credentials, JWT secrets, SMTP passwords, and LLM keys outside Git.
+- Keep `.env`, database credentials, JWT secrets, Gmail OAuth credentials, and LLM keys outside Git.
 - Restrict the VPS firewall to SSH, HTTP, and HTTPS.
 - Use a unique database password and a long random JWT secret.
-- Configure SMTP and verify email delivery.
+- Configure the Gmail API sender and verify delivery to a test inbox.
 - Confirm uploads and database backups can be restored.
 - Monitor `docker compose logs` and disk usage.
 - Replace `spring.jpa.hibernate.ddl-auto=update` with a migration process before frequent production schema changes.

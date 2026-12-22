@@ -14,6 +14,8 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.security.GeneralSecurityException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Properties;
@@ -62,7 +64,7 @@ public class EmailService {
 
     @Async
     public void sendPasswordResetEmail(String to, String name, String token) {
-        String resetLink = baseUrl + "/reset-password?token=" + token;
+        String resetLink = baseUrl.replaceFirst("/+$", "") + "/reset-password?token=" + token;
         String subject = "Reset your MediCycle password";
         String body = String.format("""
                 Hello %s,
@@ -382,34 +384,24 @@ public class EmailService {
         sendEmail(to, subject, body);
     }
 
+    public boolean isConfigured() {
+        return !isBlank(fromEmail) && !isBlank(gmailClientId)
+                && !isBlank(gmailClientSecret) && !isBlank(gmailRefreshToken);
+    }
+
     private void sendEmail(String to, String subject, String text) {
         if (to == null || to.isBlank()) {
             log.error("Email recipient is empty. Email was not sent.");
             return;
         }
 
-        if (isBlank(fromEmail)
-                || isBlank(gmailClientId)
-                || isBlank(gmailClientSecret)
-                || isBlank(gmailRefreshToken)) {
+        if (!isConfigured()) {
             log.error("Gmail OAuth configuration is incomplete. Email was not sent.");
             return;
         }
 
         try {
-            var transport = GoogleNetHttpTransport.newTrustedTransport();
-            var jsonFactory = GsonFactory.getDefaultInstance();
-
-            GoogleCredential credential = new GoogleCredential.Builder()
-                    .setTransport(transport)
-                    .setJsonFactory(jsonFactory)
-                    .setClientSecrets(gmailClientId, gmailClientSecret)
-                    .build()
-                    .setRefreshToken(gmailRefreshToken);
-
-            Gmail gmail = new Gmail.Builder(transport, jsonFactory, credential)
-                    .setApplicationName("MediCycle")
-                    .build();
+            Gmail gmail = createGmailClient();
 
             MimeMessage email = new MimeMessage(Session.getInstance(new Properties()));
             email.setFrom(new InternetAddress(fromEmail));
@@ -432,11 +424,27 @@ public class EmailService {
                     .send("me", gmailMessage)
                     .execute();
 
-            log.info("Gmail API accepted email for recipient: {}", to);
+            log.info("Gmail API accepted email");
+        } catch (com.google.api.client.http.HttpResponseException e) {
+            log.error("Gmail API email sending failed with HTTP {}", e.getStatusCode());
         } catch (Exception e) {
-            // Avoid logging OAuth tokens or message contents.
-            log.error("Gmail API email sending failed: {}", e.getMessage());
+            // Provider messages can include account details and OAuth information.
+            log.error("Gmail API email sending failed ({})", e.getClass().getSimpleName());
         }
+    }
+
+    Gmail createGmailClient() throws GeneralSecurityException, IOException {
+        var transport = GoogleNetHttpTransport.newTrustedTransport();
+        var jsonFactory = GsonFactory.getDefaultInstance();
+        GoogleCredential credential = new GoogleCredential.Builder()
+                .setTransport(transport)
+                .setJsonFactory(jsonFactory)
+                .setClientSecrets(gmailClientId, gmailClientSecret)
+                .build()
+                .setRefreshToken(gmailRefreshToken);
+        return new Gmail.Builder(transport, jsonFactory, credential)
+                .setApplicationName("MediCycle")
+                .build();
     }
 
     private boolean isBlank(String value) {

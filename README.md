@@ -261,7 +261,7 @@ Important values include:
 | `APP_BASE_URL` | Public application URL |
 | `APP_CORS_ALLOWED_ORIGINS` | Comma-separated allowed frontend origins |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Initial administrator account |
-| `SPRING_MAIL_*` | Optional email notification configuration |
+| `GMAIL_FROM_EMAIL`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` | [Gmail API sender](docs/DEPLOYMENT.md#gmail-for-password-resets) for password resets and notifications |
 | `LLM_API_*` | Optional health-assistant provider |
 | `MEDICINE_ANALYSIS_API_*` | Optional medicine-image analysis provider |
 | `HTTP_PORT` | Host port for the Nginx frontend container |
@@ -269,7 +269,7 @@ Important values include:
 Keep the following out of Git:
 
 - Populated `.env` files
-- JWT, database, SMTP, and LLM secrets
+- JWT, database, Gmail OAuth, and LLM secrets
 - Local `application.properties`
 - Uploaded documents and images
 - Logs, build output, `node_modules`, and Maven target files

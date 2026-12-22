@@ -88,8 +88,12 @@ public class AuthController {
         if (email == null || email.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("message", "Email is required"));
         }
-        authService.forgotPassword(email);
-        return ResponseEntity.ok(Map.of("message", "If an account exists with that email, a password reset link has been sent."));
+        if (!authService.forgotPassword(email)) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("message", "Password reset emails are temporarily unavailable. Please try again later."));
+        }
+        return ResponseEntity.accepted().body(Map.of("message",
+                "Request received. If the address is registered, check your inbox for a password reset link."));
     }
 
     @PostMapping("/reset-password")

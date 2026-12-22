@@ -9,7 +9,7 @@ const ForgotPasswordPage = ({ role = 'admin' }) => {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [sent, setSent] = useState(false);
+  const [requested, setRequested] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -17,8 +17,8 @@ const ForgotPasswordPage = ({ role = 'admin' }) => {
     setLoading(true);
 
     try {
-      await api.post('/auth/forgot-password', { email });
-      setSent(true);
+      await api.post('/auth/forgot-password', { email: email.trim() });
+      setRequested(true);
     } catch (err) {
       setError(err.response?.data?.message || 'Something went wrong. Please try again.');
     } finally {
@@ -39,27 +39,27 @@ const ForgotPasswordPage = ({ role = 'admin' }) => {
                 <KeyRound className="h-8 w-8 text-white" />
               </div>
               <h2 className="text-3xl font-extrabold text-white tracking-tight">Forgot Password?</h2>
-              <p className="mt-2 text-white/70">No worries, we'll send you a reset link</p>
+              <p className="mt-2 text-white/70">Request a link to reset your password</p>
             </div>
 
             {/* Card Body */}
             <div className="p-8">
-              {sent ? (
+              {requested ? (
                 <div className="text-center space-y-4">
                   <div className="mx-auto bg-green-500/10 h-16 w-16 rounded-full flex items-center justify-center">
                     <CheckCircle className="h-8 w-8 text-green-400" />
                   </div>
-                  <h3 className="text-lg font-semibold text-primary">Check your email</h3>
+                  <h3 className="text-lg font-semibold text-primary">Request received</h3>
                   <p className="text-sm text-muted">
-                    If an account exists with <span className="font-medium text-primary">{email}</span>,
-                    we've sent a password reset link.
+                    If <span className="font-medium text-primary break-all">{email.trim()}</span> is registered,
+                    check your inbox for a password reset link. It may take a few minutes to arrive.
                   </p>
                   <p className="text-xs text-subtle">
-                    Didn't receive the email? Check your spam folder or try again.
+                    Check your spam folder too. Only the newest link works, and it expires after one hour.
                   </p>
                   <div className="pt-4 space-y-3">
                     <button
-                      onClick={() => { setSent(false); setEmail(''); }}
+                      onClick={() => { setRequested(false); setEmail(''); }}
                       className="w-full flex justify-center items-center gap-2 py-3 px-4 rounded-xl text-sm font-bold text-white bg-amber-600 hover:bg-amber-500 transition-all shadow-md shadow-amber-600/20"
                     >
                       Try another email
@@ -76,14 +76,14 @@ const ForgotPasswordPage = ({ role = 'admin' }) => {
               ) : (
                 <>
                   {error && (
-                    <div className="mb-6 bg-red-500/10 border border-red-500/40 p-4 rounded-xl">
+                    <div role="alert" className="mb-6 bg-red-500/10 border border-red-500/40 p-4 rounded-xl">
                       <p className="text-sm text-red-400">{error}</p>
                     </div>
                   )}
 
                   <form className="space-y-5" onSubmit={handleSubmit}>
                     <div>
-                      <label className="block text-sm font-medium text-muted mb-1.5">
+                      <label htmlFor="reset-email" className="block text-sm font-medium text-muted mb-1.5">
                         Email Address
                       </label>
                       <div className="relative">
@@ -91,7 +91,9 @@ const ForgotPasswordPage = ({ role = 'admin' }) => {
                           <Mail className="h-4 w-4 text-subtle" />
                         </div>
                         <input
+                          id="reset-email"
                           name="email"
+                          autoComplete="email"
                           type="email"
                           required
                           className="block w-full pl-10 pr-4 py-3 bg-surface2 border border-theme rounded-xl text-primary placeholder-subtle text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 transition-colors"
@@ -101,7 +103,7 @@ const ForgotPasswordPage = ({ role = 'admin' }) => {
                         />
                       </div>
                       <p className="mt-2 text-xs text-subtle">
-                        We'll send a password reset link to this email address.
+                        Use the email address associated with your MediCycle account.
                       </p>
                     </div>
 
