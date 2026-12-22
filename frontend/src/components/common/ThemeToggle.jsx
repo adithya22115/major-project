@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Sun, Moon, Monitor, ChevronDown } from 'lucide-react';
 import { useTheme } from '../../hooks/useTheme';
 
-const ThemeToggle = () => {
+const ThemeToggle = ({ compact = false }) => {
   const { theme, setTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -32,7 +32,7 @@ const ThemeToggle = () => {
         title="Toggle theme"
       >
         <Icon className="h-4 w-4" />
-        <span className="hidden sm:inline">{current.label}</span>
+        <span className={compact ? 'hidden xl:inline' : 'hidden sm:inline'}>{current.label}</span>
         <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
