@@ -3,6 +3,7 @@ package com.medicycle.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.medicycle.dto.request.WorkAssistantRequest.Turn;
 import io.netty.channel.ChannelOption;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,6 +18,7 @@ import org.springframework.web.reactive.function.client.WebClientResponseExcepti
 import reactor.netty.http.client.HttpClient;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -30,6 +32,15 @@ public class WorkAssistantService {
             "PHARMACY", "Guide pharmacy users through license verification, reviewing and approving donations, medicine inventory, QR scanning, fulfilling recipient requests, and delivery handoff.",
             "DOCTOR", "Guide doctors through account verification, appointment requests, patient consultations, and MediCycle workflows. Do not invent patient data or claim an appointment is booked unless the app confirms it.",
             "ADMIN", "Guide administrators through the dashboard, user management, pharmacy and doctor verification, donation and request oversight, reports, and settings. Never claim to have changed platform data."
+    );
+
+    private static final Map<String, String> TOPICS = Map.of(
+            "DONOR", "donating medicine, scanning a package or tracking a donation",
+            "RECIPIENT", "finding medicine, attaching a prescription or tracking a request",
+            "DELIVERY_PARTNER", "accepting a job, getting directions or confirming a handoff",
+            "PHARMACY", "verifying a donation, checking stock or reviewing a request",
+            "DOCTOR", "verification, appointments or completing a consultation",
+            "ADMIN", "managing users, reviewing verifications or reading reports"
     );
 
     private final WebClient client;
@@ -74,13 +85,37 @@ public class WorkAssistantService {
     }
 
     public String answer(String role, String message) {
+        return answer(role, message, List.of());
+    }
+
+    public String answer(String role, String message, List<Turn> history) {
         String normalizedRole = role == null ? "" : role.trim().toUpperCase(Locale.ROOT);
         String guidance = ROLE_GUIDANCE.get(normalizedRole);
         if (guidance == null) return "I can help with MediCycle account and workflow questions. Please contact support if you need help with your role.";
-        String question = message == null ? "" : message.trim().toLowerCase(Locale.ROOT);
+        String question = message == null ? "" : message.trim().toLowerCase(Locale.ROOT)
+                .replaceAll("\\s+", " ").replaceFirst("[.!?]+$", "");
+        String topics = TOPICS.get(normalizedRole);
+        if (question.matches("(hi+|hey+|hello+|good (morning|afternoon|evening)|namaste)( there| assistant| bot)?")) {
+            return "Hi! Do you need help with " + topics + "?";
+        }
+        if (question.matches("(thank you|thanks|thank you so much|thanks a lot|ok thanks)")) {
+            return "You're welcome! Is there another step you'd like help with?";
+        }
+        if (question.matches("help|who are you|what can you do|how can you help( me)?")) {
+            return "I can walk you through " + topics + ". Which task are you working on?";
+        }
+        if (question.matches("bye|goodbye|see you")) return "Goodbye! Come back any time you need help.";
+        if (question.matches("how are you( doing)?")) return "I'm ready to help. What are you working on today?";
+        if (question.matches(".*\\b(diagnose|dosage|treatment|symptoms|prescribe|should i take)\\b.*")) {
+            return "I can help with MediCycle tasks. For medical decisions, please consult a qualified clinician.";
+        }
         String help = workflowHelp(normalizedRole, question);
-        if (help != null) return help;
-        if (!StringUtils.hasText(apiKey) || question.isEmpty()) return fallback(normalizedRole);
+        // Leave nuanced questions and follow-ups to the provider, even if they contain a shortcut keyword.
+        boolean detailed = question.matches(".*\\b(why|failed|error|cannot|can't|unable|instead|what if|explain|again|still)\\b.*")
+                || question.length() > 85 || (!history.isEmpty() && question.matches(".*\\b(it|that|those|this|them|next)\\b.*"));
+        if (help != null && !detailed && (history.isEmpty()
+                || !help.equals(history.get(history.size() - 1).answer()))) return help;
+        if (!StringUtils.hasText(apiKey) || question.isEmpty()) return offlineAnswer(normalizedRole, question, history, help);
         try {
             ObjectNode request = mapper.createObjectNode();
             String endpoint = apiUrl.startsWith("https://generativelanguage.googleapis.com/") ? GeminiSettings.CHAT_URL : apiUrl;
@@ -89,7 +124,11 @@ public class WorkAssistantService {
             var messages = request.putArray("messages");
             messages.addObject().put("role", "system").put("content",
                     "You are MediCycle's work process assistant. The authenticated user's role is " + normalizedRole + ". " + guidance +
-                            " Answer only questions about using MediCycle and that role's work processes. Be concise, practical, and do not claim to perform actions. If asked for medical diagnosis or treatment, direct the user to the separate medical assistant or a clinician. If unsure about an app feature, say so and suggest contacting support.");
+                            " Answer the latest question directly, using earlier messages only for context. Do not repeat earlier instructions unless asked. You cannot see live stock or account records. Catalog entries can be out of stock. Answer only questions about using MediCycle and that role's work processes. Be concise, practical, and do not claim to perform actions. If asked for medical diagnosis or treatment, direct the user to the separate medical assistant or a clinician. If unsure about an app feature, say so and suggest contacting support.");
+            for (Turn turn : history) {
+                messages.addObject().put("role", "user").put("content", turn.question());
+                messages.addObject().put("role", "assistant").put("content", turn.answer());
+            }
             messages.addObject().put("role", "user").put("content", message.trim());
             String body = client.post().uri(endpoint)
                     .header("Authorization", "Bearer " + apiKey)
@@ -107,19 +146,20 @@ public class WorkAssistantService {
         } catch (Exception ex) {
             log.warn("Work assistant AI call failed; using role guidance: {}", reactor.core.Exceptions.unwrap(ex).getClass().getSimpleName());
         }
-        return "I couldn’t get a tailored reply right now. " + fallback(normalizedRole);
+        return offlineAnswer(normalizedRole, question, history, help);
     }
 
     // Answer common UI questions immediately, even when the external model is offline.
     private String workflowHelp(String role, String question) {
-        if (question.matches(".*\\b(diagnose|dosage|treatment|symptoms|prescribe|should i take)\\b.*")) {
-            return "I can help with MediCycle tasks. For medical decisions, please consult a qualified clinician.";
-        }
         if (question.matches(".*\\b(theme|dark mode|light mode)\\b.*")) {
             return "Use the sun and moon switch in the header. This browser remembers your choice.";
         }
         return switch (role) {
             case "DONOR" -> {
+                if (question.matches(".*(expir|batch number|lot number).*"))
+                    yield "Check the printed batch number and expiry on the package. In Donate Medicine, enter the batch and expiry month exactly as printed. You cannot donate expired medicine.";
+                if (question.contains("reject"))
+                    yield "Open My Donations and check the pharmacy's remarks for that batch. Contact the pharmacy if the reason is unclear.";
                 if (question.matches(".*(scan|photo|ocr|image|label).*"))
                     yield "In Donate Medicine, upload a clear photo and choose Scan Medicine. Review the printed text and correct any missing fields before submitting.";
                 if (question.matches(".*(track|status|history|my donations|where is).*"))
@@ -131,6 +171,22 @@ public class WorkAssistantService {
                 yield null;
             }
             case "RECIPIENT" -> {
+                if (question.matches(".*(cancel|withdraw|change my request).*"))
+                    yield "Check the status in My Requests. For a change or cancellation, contact the handling pharmacy with your request number before collection.";
+                if (question.matches(".*(how many|how much|quantity|limit).*"))
+                    yield "Open the medicine details in Medicine Pool to see the current quantity across all batches. You can request a whole number up to that amount.";
+                if (question.matches(".*(out of stock|in stock|stock|not available|availability|available medicines|no medicines|missing medicine|see any medicine|catalog).*"))
+                    yield "Medicine Pool lists the whole catalog. Only confirmed, unexpired pharmacy stock that hasn't been reserved can be requested. Look for View & Request. Out of stock entries still have View Details.";
+                if (question.contains("reject"))
+                    yield "Check My Requests for the decision and look in Notifications for feedback. If a document was unclear, check the prescription requirements before making a new request.";
+                if (question.matches(".*(scan|ocr|read a label).*"))
+                    yield "In Medicine Pool, open Read a label or prescription. Choose a photo and select Scan image. Check the detected name before searching.";
+                if (question.matches(".*(delivery|delivered|courier).*"))
+                    yield "Open Track Delivery to see deliveries for your requests. If no delivery is listed, check My Requests for the pharmacy decision.";
+                if (question.matches(".*(after|next|pending|submitted).*"))
+                    yield "After submission, open My Requests to check the pharmacy decision. If delivery is arranged, follow it in Track Delivery.";
+                if (question.matches(".*(find|search|browse|medicine pool).*"))
+                    yield "Use the search box on your dashboard or open Medicine Pool. Type a name or choose a category. In-stock batches appear first.";
                 if (question.matches(".*(prescription|prepare|document|upload|scan|ocr).*"))
                     yield "Check the available quantity in Medicine Pool. If a prescription is required, attach the original photo or PDF. Scan image lets you check printed text on a photo before submitting.";
                 if (question.matches(".*(track|status|delivery|my requests|pending).*"))
@@ -140,6 +196,10 @@ public class WorkAssistantService {
                 yield null;
             }
             case "DELIVERY_PARTNER" -> {
+                if (question.matches(".*(history|completed jobs|past deliveries).*"))
+                    yield "Open History to review completed deliveries. Match the delivery number to the job you want to check.";
+                if (question.matches(".*(approval|pending|verification).*"))
+                    yield "On Approval Pending, use Check Approval Status. Available jobs appear on your Dashboard after approval.";
                 if (question.matches(".*(route|direction|map).*"))
                     yield "Find the active job on your Dashboard and choose Open directions. Check the destination before starting the route.";
                 if (question.matches(".*(handoff|arrival|arrive|drop.off).*"))
@@ -151,6 +211,12 @@ public class WorkAssistantService {
                 yield null;
             }
             case "PHARMACY" -> {
+                if (question.matches(".*(incoming|receiv|receipt).*"))
+                    yield "Open Incoming Deliveries and locate the delivered batch. Check the package and confirm the quantity actually received before adding it to inventory.";
+                if (question.contains("report"))
+                    yield "Open Reports for the inventory summary and medicine request activity. Use Inventory to inspect an individual medicine.";
+                if (question.matches(".*(dispens|handoff|scan qr|pickup).*"))
+                    yield "In Requests, review the prescription and approve the request for pickup. At handoff, scan the matching donation QR and check the confirmation.";
                 if (question.matches(".*(inventory|stock|reserved).*"))
                     yield "Open Inventory and locate the medicine by name and batch. Check available and reserved units. Use Verify Donations & QR to process new batches and Requests for distribution.";
                 if (question.contains("request"))
@@ -160,6 +226,10 @@ public class WorkAssistantService {
                 yield null;
             }
             case "DOCTOR" -> {
+                if (question.matches(".*(finish|complete).*"))
+                    yield "Open Dashboard and find the confirmed appointment. After the consultation, choose Complete and check the updated status.";
+                if (question.contains("decline"))
+                    yield "On Dashboard, find the requested appointment and choose Decline. This option is available while the request is pending.";
                 if (question.matches(".*(verif|license|registration).*"))
                     yield "Open Verification and provide your professional details and documents. Check the review status there before using the doctor dashboard.";
                 if (question.matches(".*(update|confirm|decline|complete).*"))
@@ -169,6 +239,10 @@ public class WorkAssistantService {
                 yield null;
             }
             case "ADMIN" -> {
+                if (question.matches(".*(catalog|medicine|stock).*"))
+                    yield "Open Medicines for the catalog. The dashboard counts all catalog records, including those with no requestable pharmacy stock.";
+                if (question.contains("settings"))
+                    yield "Open Settings from the admin sidebar and select the section for the preference you want to change.";
                 if (question.matches(".*(verif|approv|license).*"))
                     yield "Open Verifications to review pending staff applications. Match the submitted details to the documents before recording an approval or rejection.";
                 if (question.matches(".*(report|statistic|analytics).*"))
@@ -181,14 +255,24 @@ public class WorkAssistantService {
         };
     }
 
-    private String fallback(String role) {
-        return switch (role) {
-            case "DONOR" -> "To donate, sign in and open Donate Medicine. Add the medicine and expiry details, submit the donation, then follow its status. A pharmacy must review and approve it before it can be redistributed.";
-            case "RECIPIENT" -> "Open Medicine Pool to browse available items and submit a request. Include any requested prescription details, then use Requests to follow its status. For diagnosis, dosage, or treatment questions, use the separate medical assistant or contact a clinician.";
-            case "DELIVERY_PARTNER" -> "After your account is approved, open available deliveries, accept a job, and follow the pickup and destination details. Update the delivery status as you go and confirm arrival or handoff in the app.";
-            case "PHARMACY" -> "Complete pharmacy license verification first. From your dashboard, review pending donations, verify medicine condition and expiry, then update inventory and handle recipient requests through the Requests and Inventory sections.";
-            case "DOCTOR" -> "Complete your professional verification, then use your dashboard and appointment section to review consultation requests and update their status. Contact support if your verification or appointment information looks incorrect.";
-            default -> "Use the Admin dashboard to review platform activity. The Users, Verifications, Reports, and Settings sections provide the main administrative workflows. Confirm changes in the app before assuming an action was completed.";
-        };
+    private String offlineAnswer(String role, String question, List<Turn> history, String help) {
+        if (question.matches(".*\\b(notification|notifications|alerts)\\b.*"))
+            return "Select the bell in the header to open Notifications and review recent updates.";
+        if (question.matches(".*\\b(profile|phone|address|location)\\b.*"))
+            return "Open Profile to review your contact and location details. Check your changes before saving.";
+        if (!history.isEmpty() && question.matches("(and )?(what next|what happens next|then what|what about after that)")) {
+            String previous = history.get(history.size() - 1).question().toLowerCase(Locale.ROOT);
+            if (role.equals("DONOR") && previous.contains("donat")) return workflowHelp(role, "submitted");
+            if (role.equals("RECIPIENT") && previous.contains("request")) return workflowHelp(role, "submitted");
+            if (role.equals("DELIVERY_PARTNER") && previous.contains("accept")) return workflowHelp(role, "pickup");
+            if (role.equals("PHARMACY") && previous.contains("donation")) return workflowHelp(role, "receipt");
+            if (role.equals("DOCTOR") && previous.contains("confirm")) return workflowHelp(role, "complete");
+        }
+        if (question.matches(".*(error|fail|unable|can't|cannot|stuck).*"))
+            return "Which page were you on, and what happened after you clicked? Leave out personal details.";
+        if (help != null && (history.isEmpty() || !help.equals(history.get(history.size() - 1).answer()))) return help;
+        if (!history.isEmpty() && history.get(history.size() - 1).answer().startsWith("I couldn't find"))
+            return "I still need a little more context. What did you expect to happen, and what did the page show instead?";
+        return "I couldn't find a specific answer for that. Which step are you on? I can help with " + TOPICS.get(role) + ".";
     }
 }

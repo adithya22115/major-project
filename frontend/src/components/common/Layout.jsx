@@ -97,7 +97,7 @@ const Layout = () => {
           onClick={() => setMobileMenuOpen(false)}
         />
       )}
-      {user && <WorkAssistantWidget />}
+      {user && <WorkAssistantWidget key={`${user.userId}-${user.role}`} />}
     </div>
   );
 };

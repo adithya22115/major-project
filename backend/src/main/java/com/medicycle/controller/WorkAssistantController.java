@@ -40,6 +40,6 @@ public class WorkAssistantController {
 
         role = role
             .replaceFirst("^ROLE_", "");
-        return ResponseEntity.ok(new WorkAssistantResponse(service.answer(role, request.getMessage())));
+        return ResponseEntity.ok(new WorkAssistantResponse(service.answer(role, request.getMessage(), request.getHistory())));
     }
 }

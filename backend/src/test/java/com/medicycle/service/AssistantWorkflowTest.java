@@ -2,6 +2,8 @@ package com.medicycle.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.medicycle.dto.request.ImageVerificationRequest;
+import com.medicycle.dto.request.WorkAssistantRequest.Turn;
+import java.util.List;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
@@ -34,6 +36,33 @@ class AssistantWorkflowTest {
         check(assistant, "ADMIN", "What can I review in Verifications?", "Verifications",
                 "Where are platform reports?", "Reports", "How do I manage users?", "Users");
         assertFalse(assistant.answer("DONOR", "How can I manage users?").contains("Open Users"));
+    }
+
+    @Test
+    void greetingsAndTasksStayDistinctForEveryRoleEvenOffline() {
+        var service = new WorkAssistantService("", "", "", 256, 1, mapper);
+        var greetings = new java.util.HashSet<String>();
+        for (String role : List.of("DONOR", "RECIPIENT", "DELIVERY_PARTNER", "PHARMACY", "DOCTOR", "ADMIN")) {
+            String hi = service.answer(role, " Hi! ");
+            assertTrue(hi.startsWith("Hi!"));
+            assertTrue(greetings.add(hi));
+            assertNotEquals(hi, service.answer(role, "help"));
+            assertNotEquals(hi, service.answer(role, "Thank you"));
+            assertNotEquals(hi, service.answer(role, "Where are my notifications?"));
+        }
+    }
+
+    @Test
+    void recipientCanChangeTopicsAndFollowUpWithoutRepeatingAnOverview() {
+        var service = new WorkAssistantService("", "", "", 256, 1, mapper);
+        String question = "How do I request medicine?";
+        String reply = service.answer("RECIPIENT", question);
+        var history = List.of(new Turn(question, reply));
+        assertTrue(service.answer("RECIPIENT", "hi", history).startsWith("Hi!"));
+        assertTrue(service.answer("RECIPIENT", "Then what?", history).contains("My Requests"));
+        assertTrue(service.answer("RECIPIENT", "Why is it out of stock?", history).contains("catalog"));
+        assertTrue(service.answer("RECIPIENT", "Can I cancel my request?", history).contains("cancellation"));
+        assertNotEquals(reply, service.answer("RECIPIENT", "Where is my delivery?", history));
     }
 
     private void check(WorkAssistantService assistant, String role, String... pairs) {
@@ -121,6 +150,15 @@ class AssistantWorkflowTest {
             assertEquals("Example reply", assistant.answer("DONOR", "Where are my notifications?"));
             assertTrue(payload.get().contains("Where are my notifications?"));
             assertTrue(payload.get().contains("DONOR"));
+            var turns = List.of(new Turn("Earlier question", "Earlier answer"));
+            assertEquals("Example reply", assistant.answer("DONOR", "What does that mean?", turns));
+            var messages = mapper.readTree(payload.get()).get("messages");
+            assertEquals(4, messages.size());
+            assertEquals("user", messages.get(1).get("role").asText());
+            assertEquals("Earlier question", messages.get(1).get("content").asText());
+            assertEquals("assistant", messages.get(2).get("role").asText());
+            assertEquals("Earlier answer", messages.get(2).get("content").asText());
+            assertEquals("What does that mean?", messages.get(3).get("content").asText());
             var vision = new MedicineImageAnalysisService("test", url, "model", 512, 5, 1024, true, .60, .85, mapper);
             var photo = new MockMultipartFile("image", "label.jpg", "image/jpeg",
                     new byte[]{(byte) 0xff, (byte) 0xd8, (byte) 0xff, 0});

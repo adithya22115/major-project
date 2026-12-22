@@ -15,7 +15,7 @@ public class HomeController {
         Map<String, String> response = new HashMap<>();
         response.put("status", "success");
         response.put("message", "Welcome to the MediCycle API.");
-        response.put("version", "1.1");
+        response.put("version", "1.2");
         return ResponseEntity.ok(response);
     }
 }

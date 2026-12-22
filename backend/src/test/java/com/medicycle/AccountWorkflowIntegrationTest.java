@@ -55,6 +55,25 @@ class AccountWorkflowIntegrationTest {
     }
 
     @Test
+    void workAssistantUsesSignedInRoleAndAcceptsOnlyRecentTurns() throws Exception {
+        register("RECIPIENT");
+        JsonNode login = submit("login", Map.of("email", EMAIL, "password", PASSWORD));
+        String authorization = "Bearer " + login.get("token").asText();
+        var previous = Map.of("question", "How do I request medicine?", "answer", "Open Medicine Pool.");
+        var chat = Map.of("message", "hi", "history", java.util.List.of(previous));
+        String body = mvc.perform(post("/api/work-assistant/chat").header("Authorization", authorization)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(chat)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String answer = json.readTree(body).get("answer").asText();
+        assertTrue(answer.startsWith("Hi!"));
+        assertTrue(answer.contains("tracking a request"));
+        var longChat = Map.of("message", "hi", "history", java.util.Collections.nCopies(4, previous));
+        mvc.perform(post("/api/work-assistant/chat").header("Authorization", authorization)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(longChat)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void pharmacyEmailConfirmationKeepsApplicationPending() throws Exception {
         register("PHARMACY");
         clearInvocations(mail);
