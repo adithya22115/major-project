@@ -1,65 +1,35 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import { getAvailableDonations } from '../../services/donationService';
+import { useMedicinePool, stockLabel } from '../../hooks/useMedicinePool';
 import { getRequests } from '../../services/requestService';
 import StatsCard from '../../components/common/StatsCard';
 import StatusBadge from '../../components/common/StatusBadge';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import SearchBar from '../../components/common/SearchBar';
-import { toast } from 'react-hot-toast';
 import { Package, ClipboardList, CheckCircle, PackageCheck, ArrowRight } from 'lucide-react';
 
 const RecipientDashboard = () => {
   const { user } = useAuth();
-  const [loading, setLoading] = useState(true);
-  const [requests, setRequests] = useState([]);
-  const [medicines, setMedicines] = useState([]);
+  const navigate = useNavigate();
+  const { loading, medicines, inStock, error, retry } = useMedicinePool();
+  const [requests, setRequests] = useState(null);
+  const [requestAttempt, setRequestAttempt] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
-  const [stats, setStats] = useState({ available: 0, requested: 0, approved: 0, completed: 0 });
 
   useEffect(() => {
-    const fetchDashboardData = async () => {
-      try {
-        const [requestsData, donations] = await Promise.all([
-          getRequests(),
-          getAvailableDonations()
-        ]);
-        
-        const byMedicine = new Map();
-        for (const donation of donations) {
-          const current = byMedicine.get(donation.medicineId);
-          if (!current || donation.createdAt > current.createdAt) {
-            byMedicine.set(donation.medicineId, donation);
-          }
-        }
-        const medicinesData = [...byMedicine.values()].sort((a, b) =>
-          (b.createdAt || '').localeCompare(a.createdAt || '')
-        );
-        setRequests(requestsData);
-        setMedicines(medicinesData);
-        
-        const requested = requestsData.length;
-        const approved = requestsData.filter(r => r.status === 'APPROVED').length;
-        const completed = requestsData.filter(r => r.status === 'COMPLETED').length;
-        const available = medicinesData.length;
-        
-        setStats({ available, requested, approved, completed });
-      } catch {
-        toast.error('Failed to load dashboard data');
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchDashboardData();
-  }, []);
+    let active = true;
+    getRequests().then(data => {
+      if (active) setRequests(Array.isArray(data) ? data : undefined);
+    }).catch(() => { if (active) setRequests(undefined); });
+    return () => { active = false; };
+  }, [requestAttempt]);
 
   const handleSearch = (e) => {
     e.preventDefault();
-    if (searchTerm.trim()) {
-      window.location.href = `/recipient/medicines?search=${encodeURIComponent(searchTerm)}`;
-    }
+    const query = searchTerm.trim();
+    navigate('/recipient/medicines' + (query ? '?search=' + encodeURIComponent(query) : ''));
   };
 
   if (loading) return <LoadingSpinner />;
@@ -87,10 +57,11 @@ const RecipientDashboard = () => {
 
       {/* Stats row */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatsCard title="Available Medicines" value={stats.available} icon={Package} color="blue" />
-        <StatsCard title="My Requests" value={stats.requested} icon={ClipboardList} color="amber" />
-        <StatsCard title="Approved" value={stats.approved} icon={CheckCircle} color="green" />
-        <StatsCard title="Completed" value={stats.completed} icon={PackageCheck} color="purple" />
+        <StatsCard title="Medicine catalog" value={error ? '—' : medicines.length}
+          trend={inStock === null ? 'Stock unknown' : `${inStock} in stock`} icon={Package} color="blue" />
+        <StatsCard title="My Requests" value={requests?.length ?? '—'} icon={ClipboardList} color="amber" />
+        <StatsCard title="Approved" value={requests?.filter(r => r.status === 'APPROVED').length ?? '—'} icon={CheckCircle} color="green" />
+        <StatsCard title="Completed" value={requests?.filter(r => r.status === 'COMPLETED').length ?? '—'} icon={PackageCheck} color="purple" />
       </div>
 
       {/* Main content grid */}
@@ -99,17 +70,22 @@ const RecipientDashboard = () => {
         {/* Recommended/Available Medicines */}
         <div className="lg:col-span-2 bg-surface rounded-xl shadow-sm border border-theme overflow-hidden">
           <div className="px-6 py-5 border-b border-theme flex justify-between items-center bg-surface2/30">
-            <h2 className="text-lg font-semibold text-primary">Recently Added Medicines</h2>
+            <h2 className="text-lg font-semibold text-primary">Browse medicines</h2>
             <Link to="/recipient/medicines" className="text-sm font-medium text-blue-500 hover:text-blue-400 flex items-center gap-1">
               Browse Pool <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
           
-          {medicines.length === 0 ? (
+          {error && (
+            <p role="alert" className="p-5 text-sm text-muted">
+              {error} <button className="font-medium text-blue-500 underline" onClick={retry}>Retry</button>
+            </p>
+          )}
+          {medicines.length === 0 ? !error && (
             <div className="p-8">
               <EmptyState 
                 title="No medicines available" 
-                description="The medicine pool is currently empty. Please check back later."
+                description="The medicine catalog is empty. Please check back later."
                 icon={Package}
               />
             </div>
@@ -121,7 +97,10 @@ const RecipientDashboard = () => {
                     <h3 className="font-semibold text-primary line-clamp-1">{medicine.medicineName}</h3>
                     <span className="bg-blue-500/15 text-blue-400 text-xs px-2 py-1 rounded-full font-medium border border-blue-500/30">{medicine.medicineCategory}</span>
                   </div>
-                  <p className="text-sm text-subtle mb-4">{medicine.medicineDosage}</p>
+                  <p className="text-sm text-subtle">{medicine.medicineDosage}</p>
+                  <p className={`mb-4 mt-2 text-sm font-medium ${medicine.quantity > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted'}`}>
+                    {stockLabel(medicine.quantity)}
+                  </p>
                   <Link 
                     to={`/recipient/medicines/${medicine.medicineId}`}
                     className="block w-full text-center py-2 bg-surface2 hover:bg-surface2/80 text-blue-500 rounded-md font-medium text-sm transition-colors border border-theme"
@@ -140,7 +119,15 @@ const RecipientDashboard = () => {
             <h2 className="text-lg font-semibold text-primary">My Recent Requests</h2>
           </div>
           
-          {requests.length === 0 ? (
+          {requests === null ? <LoadingSpinner /> : !requests ? (
+            <p role="alert" className="p-5 text-sm text-muted">
+              Could not load requests.{' '}
+              <button className="font-medium text-blue-500 underline" onClick={() => {
+                setRequests(null);
+                setRequestAttempt(value => value + 1);
+              }}>Retry</button>
+            </p>
+          ) : requests.length === 0 ? (
             <div className="p-6">
                <EmptyState 
                 title="No requests yet" 

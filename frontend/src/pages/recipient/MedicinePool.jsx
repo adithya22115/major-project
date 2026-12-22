@@ -3,13 +3,13 @@ import UploadPreview from '../../components/common/UploadPreview';
 import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import { getAvailableDonations, findNearestLocations } from '../../services/donationService';
+import { findNearestLocations } from '../../services/donationService';
 import { formatDistance } from '../../utils/geo';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import SearchBar from '../../components/common/SearchBar';
 import Pagination from '../../components/common/Pagination';
-import { toast } from 'react-hot-toast';
+import { useMedicinePool, stockLabel } from '../../hooks/useMedicinePool';
 import { Package, Filter, MapPin, Navigation, ExternalLink, AlertTriangle } from 'lucide-react';
 
 const MedicinePool = () => {
@@ -17,8 +17,7 @@ const MedicinePool = () => {
   const [searchParams] = useSearchParams();
   const initialSearch = searchParams.get('search') || '';
 
-  const [loading, setLoading] = useState(true);
-  const [donations, setDonations] = useState([]);
+  const { loading, entries = [], error, retry } = useMedicinePool();
   const [searchTerm, setSearchTerm] = useState(initialSearch);
   const [categoryFilter, setCategoryFilter] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -32,33 +31,18 @@ const MedicinePool = () => {
   const userLat = user?.latitude ?? null;
   const userLng = user?.longitude ?? null;
 
-  useEffect(() => {
-    let cancelled = false;
-    const fetchAll = async () => {
-      try {
-        setLoading(true);
-        const data = await getAvailableDonations();
-        if (!cancelled) setDonations(data);
-      } catch {
-        if (!cancelled) toast.error('Failed to load medicine pool');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-    fetchAll();
-    return () => { cancelled = true; };
-  }, []);
-
+  const categories = [...new Set(entries.map(item => item.medicineCategory?.toUpperCase()).filter(Boolean))].sort();
   const query = searchTerm.trim().toLowerCase();
-  const filteredDonations = donations.filter(d => {
-    const matchesSearch = d.medicineName?.toLowerCase().includes(query);
-    const matchesCategory = !categoryFilter || d.medicineCategory === categoryFilter;
+  const filteredEntries = entries.filter(d => {
+    const matchesSearch = d.medicineName?.toLowerCase().includes(query)
+      || d.medicineCategory?.toLowerCase().includes(query);
+    const matchesCategory = !categoryFilter || d.medicineCategory?.toUpperCase() === categoryFilter;
     return matchesSearch && matchesCategory;
   });
 
-  const match = filteredDonations.find(d => d.medicineName?.toLowerCase() === query)
-    ?? filteredDonations[0];
-  const nearbyMedicineId = query && match?.medicineId;
+  const match = filteredEntries.find(d => d.medicineName?.toLowerCase() === query)
+    ?? filteredEntries[0];
+  const nearbyMedicineId = query && match?.quantity > 0 ? match.medicineId : null;
 
   useEffect(() => {
     setNearestData(null);
@@ -84,8 +68,8 @@ const MedicinePool = () => {
     };
   }, [nearbyMedicineId, userCity, userLat, userLng, userState]);
 
-  const totalPages = Math.ceil(filteredDonations.length / itemsPerPage);
-  const currentDonations = filteredDonations.slice(
+  const totalPages = Math.ceil(filteredEntries.length / itemsPerPage);
+  const currentEntries = filteredEntries.slice(
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage
   );
@@ -130,7 +114,7 @@ const MedicinePool = () => {
         <div>
           <h1 className="text-2xl font-bold text-primary">Medicine Pool</h1>
           <p className="text-muted mt-1">
-            Browse medicines in stock. Quantities reflect current reservations.
+            In-stock batches appear first. Only confirmed stock can be requested.
           </p>
         </div>
         {userCity && (
@@ -172,18 +156,17 @@ const MedicinePool = () => {
               <Filter className="h-4 w-4 text-muted" />
             </div>
             <select
+              aria-label="Medicine category"
               value={categoryFilter}
               onChange={handleCategoryChange}
               className="block w-full pl-10 pr-10 py-2 border border-theme rounded-lg text-sm focus:ring-blue-500 focus:border-blue-500 bg-surface2 text-primary shadow-sm appearance-none transition-colors"
             >
               <option value="">All Categories</option>
-              <option value="TABLET">Tablet</option>
-              <option value="CAPSULE">Capsule</option>
-              <option value="SYRUP">Syrup</option>
-              <option value="INJECTION">Injection</option>
-              <option value="CREAM">Cream/Ointment</option>
-              <option value="DROPS">Drops</option>
-              <option value="OTHER">Other</option>
+              {categories.map(category => (
+                <option key={category} value={category}>
+                  {category[0] + category.slice(1).toLowerCase()}
+                </option>
+              ))}
             </select>
           </div>
         </div>
@@ -248,12 +231,21 @@ const MedicinePool = () => {
         </div>
       )}
 
-      {filteredDonations.length === 0 ? (
+      {error && (
+        <p role="alert" className="rounded-xl border border-theme bg-surface p-4 text-sm text-muted">
+          {error} <button className="font-medium text-blue-500 underline" onClick={() => {
+            setCurrentPage(1);
+            retry();
+          }}>Retry</button>
+        </p>
+      )}
+
+      {filteredEntries.length === 0 ? !error && (
         <EmptyState
           title={searchTerm ? `No "${searchTerm}" found` : 'No medicines found'}
           description={searchTerm || categoryFilter
-            ? 'No medicines in stock match your search. Try broadening your search or check back later.'
-            : 'Medicines appear here once a pharmacy confirms receipt. Please check back later.'}
+            ? 'No medicines match your search. Try a different name or category.'
+            : 'The medicine catalog is empty. Please check back later.'}
           icon={Package}
           action={searchTerm || categoryFilter
             ? { label: 'Clear Filters', onClick: () => { handleSearchChange(''); setCategoryFilter(''); } }
@@ -262,8 +254,8 @@ const MedicinePool = () => {
       ) : (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {currentDonations.map((donation) => (
-              <div key={donation.id} className="bg-surface border border-theme rounded-xl overflow-hidden hover:shadow-lg transition-all duration-300 flex flex-col h-full group hover:border-blue-500/30">
+            {currentEntries.map((donation) => (
+              <div key={donation.id ?? `catalog-${donation.medicineId}`} className="bg-surface border border-theme rounded-xl overflow-hidden hover:shadow-lg transition-all duration-300 flex flex-col h-full group hover:border-blue-500/30">
                 {donation.imageUrls && donation.imageUrls.length > 0 ? (
                   <div className="h-40 bg-surface2 overflow-hidden">
                     <UploadPreview
@@ -295,7 +287,8 @@ const MedicinePool = () => {
                     {donation.medicineName}
                   </h3>
                   <p className="text-sm font-medium text-muted mb-2">
-                    {donation.medicineDosage && `${donation.medicineDosage} • `}{donation.quantity} available in this batch
+                    {donation.medicineDosage && `${donation.medicineDosage} • `}
+                    {donation.quantity > 0 ? `${donation.quantity} available in this batch` : stockLabel(donation.quantity)}
                   </p>
 
                   {donation.city && (
@@ -324,7 +317,7 @@ const MedicinePool = () => {
                     to={`/recipient/medicines/${donation.medicineId}`}
                     className="flex-1 text-center py-2.5 px-4 border border-blue-500/50 rounded-lg text-sm font-medium text-blue-400 bg-surface hover:bg-blue-500/10 transition-colors"
                   >
-                    View & Request
+                    {donation.quantity > 0 ? 'View & Request' : 'View Details'}
                   </Link>
                   {donation.latitude != null && donation.longitude != null && (
                     <a
