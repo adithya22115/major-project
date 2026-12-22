@@ -166,6 +166,7 @@ public class HealthAssistantService {
                 .bodyValue(requestBody)
                 .retrieve()
                 .bodyToMono(String.class)
+                .retryWhen(GeminiSettings.retryUnavailable(apiUrl))
                 .timeout(Duration.ofSeconds(timeoutSeconds))
                 .block();
 

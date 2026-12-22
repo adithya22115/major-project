@@ -96,6 +96,7 @@ public class WorkAssistantService {
                     .contentType(MediaType.APPLICATION_JSON)
                     .bodyValue(mapper.writeValueAsString(request))
                     .retrieve().bodyToMono(String.class)
+                    .retryWhen(GeminiSettings.retryUnavailable(endpoint))
                     .timeout(Duration.ofSeconds(timeoutSeconds)).block();
             JsonNode root = mapper.readTree(body == null ? "{}" : body);
             String answer = root.path("choices").path(0).path("message").path("content").asText("").trim();

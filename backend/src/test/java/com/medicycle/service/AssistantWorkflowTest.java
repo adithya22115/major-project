@@ -5,6 +5,8 @@ import com.medicycle.dto.request.ImageVerificationRequest;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
+import reactor.core.publisher.Mono;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -67,6 +69,26 @@ class AssistantWorkflowTest {
         assertFalse(other.has("reasoning_effort"));
         GeminiSettings.configureChat(other, GeminiSettings.CHAT_URL, "another-model", 256);
         assertFalse(other.has("reasoning_effort"));
+    }
+
+    @Test
+    void transientGeminiOutageCanRecoverWithoutRetryingOtherErrors() {
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        var unavailable = new WebClientResponseException(503, "Unavailable", null, null, null);
+        var response = Mono.defer(() -> calls.incrementAndGet() == 1
+                ? Mono.<String>error(unavailable) : Mono.just("ok"));
+        assertEquals("ok", response.retryWhen(GeminiSettings.retryUnavailable(GeminiSettings.CHAT_URL)).block());
+        assertEquals(2, calls.get());
+
+        var invalid = new WebClientResponseException(400, "Invalid request", null, null, null);
+        var rejected = Mono.error(invalid).doOnSubscribe(sub -> calls.incrementAndGet());
+        assertSame(invalid, assertThrows(WebClientResponseException.class, () ->
+                rejected.retryWhen(GeminiSettings.retryUnavailable(GeminiSettings.CHAT_URL)).block()));
+        assertEquals(3, calls.get());
+        calls.set(0);
+        assertSame(unavailable, assertThrows(WebClientResponseException.class, () ->
+                response.retryWhen(GeminiSettings.retryUnavailable("https://other.example")).block()));
+        assertEquals(1, calls.get());
     }
 
     @Test

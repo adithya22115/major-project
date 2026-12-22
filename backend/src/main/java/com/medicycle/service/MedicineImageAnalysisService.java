@@ -159,7 +159,9 @@ public class MedicineImageAnalysisService {
         String body = webClient.post().uri(apiUrl)
                 .header("Authorization", "Bearer " + apiKey)
                 .contentType(MediaType.APPLICATION_JSON).bodyValue(objectMapper.writeValueAsString(root))
-                .retrieve().bodyToMono(String.class).timeout(Duration.ofSeconds(timeoutSeconds)).block();
+                .retrieve().bodyToMono(String.class)
+                .retryWhen(GeminiSettings.retryUnavailable(apiUrl))
+                .timeout(Duration.ofSeconds(timeoutSeconds)).block();
         if (!StringUtils.hasText(body)) throw new IOException("Empty vision response");
         return body;
     }

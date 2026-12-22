@@ -4,6 +4,10 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
+import reactor.util.retry.Retry;
+
+import java.time.Duration;
 
 /** A dedicated Gemini key always travels to Google's endpoint with its own model. */
 @Component
@@ -27,6 +31,16 @@ final class GeminiSettings {
         if (CHAT_URL.equals(endpoint) && "gemini-helium".equals(model)) {
             request.put("reasoning_effort", "minimal");
         }
+    }
+
+    // Apply the caller's total timeout after this policy. Only retry temporary Google
+    // service outages, never authentication errors, quota errors or invalid payloads.
+    static Retry retryUnavailable(String endpoint) {
+        return Retry.backoff(2, Duration.ofSeconds(1))
+                .filter(error -> CHAT_URL.equals(endpoint)
+                        && error instanceof WebClientResponseException response
+                        && response.getStatusCode().value() == 503)
+                .onRetryExhaustedThrow((policy, signal) -> signal.failure());
     }
 
     String keyOr(String configured) {
