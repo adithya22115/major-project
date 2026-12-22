@@ -7,7 +7,7 @@ export const submitPharmacyVerification = async (data) => {
 
 export const getMyPharmacyVerification = async () => {
   const response = await api.get('/pharmacy-verification/me');
-  return response.data;
+  return response.status === 204 ? null : response.data;
 };
 
 export const getPendingPharmacyVerifications = async () => {

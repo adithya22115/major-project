@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { Toaster } from 'react-hot-toast';
 import Sidebar from './Sidebar';
 import ThemeToggle from './ThemeToggle';
 import { useAuth } from '../../hooks/useAuth';
@@ -32,17 +31,6 @@ const Layout = () => {
 
   return (
     <div className="min-h-screen bg-page flex transition-colors duration-200">
-      <Toaster
-        position="top-right"
-        toastOptions={{
-          style: {
-            background: 'var(--color-bg-surface)',
-            color: 'var(--color-text-primary)',
-            border: '1px solid var(--color-border)',
-          },
-        }}
-      />
-
       {/* Desktop Sidebar */}
       <Sidebar mobileOpen={mobileMenuOpen} onNavigate={() => setMobileMenuOpen(false)} />
 

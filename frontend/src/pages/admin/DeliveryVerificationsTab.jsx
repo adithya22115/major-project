@@ -16,7 +16,7 @@ const DeliveryVerificationsTab = () => {
       setLoading(true);
       const allUsers = await getUsers();
       const pendingPartners = (allUsers || []).filter(
-        u => !u.isVerified && u.role === 'DELIVERY_PARTNER'
+        u => !u.verified && u.role === 'DELIVERY_PARTNER'
       );
       setDeliveryPartners(pendingPartners);
     } catch {

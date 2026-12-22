@@ -14,9 +14,9 @@ const getRoleLoginPath = () => {
       ADMIN: '/admin/login', PHARMACY: '/pharmacy/login', DOCTOR: '/doctor/login',
       DELIVERY_PARTNER: '/delivery/login', DONOR: '/donor/login', RECIPIENT: '/recipient/login',
     };
-    return paths[role] || '/admin/login';
+    return paths[role] || '/login';
   } catch {
-    return '/admin/login';
+    return '/login';
   }
 };
 
@@ -64,7 +64,10 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (error.response?.status === 401 && !originalRequest._retry && !originalRequest.signal?.aborted) {
+      if (['/auth/login', '/auth/verify-2fa', '/auth/logout'].includes(originalRequest.url)) {
+        return Promise.reject(error);
+      }
       if (originalRequest.url === '/auth/refresh') {
         const loginPath = getRoleLoginPath();
         localStorage.removeItem('token');
@@ -75,6 +78,7 @@ api.interceptors.response.use(
       }
 
       if (isRefreshing) {
+        originalRequest._retry = true;
         return new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject });
         })
@@ -108,6 +112,10 @@ api.interceptors.response.use(
           { refreshToken }
         );
         const { token: newToken, refreshToken: newRefreshToken } = response.data;
+        if (!newToken || !newRefreshToken || localStorage.getItem('refreshToken') !== refreshToken) {
+          processQueue(error);
+          return Promise.reject(error);
+        }
         localStorage.setItem('token', newToken);
         localStorage.setItem('refreshToken', newRefreshToken);
         processQueue(null, newToken);
@@ -116,6 +124,9 @@ api.interceptors.response.use(
       } catch (refreshError) {
         const loginPath = getRoleLoginPath();
         processQueue(refreshError, null);
+        if (localStorage.getItem('refreshToken') !== refreshToken || ![400, 401, 403].includes(refreshError.response?.status)) {
+          return Promise.reject(refreshError);
+        }
         localStorage.removeItem('token');
         localStorage.removeItem('refreshToken');
         localStorage.removeItem('user');

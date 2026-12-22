@@ -1,3 +1,4 @@
+import UploadPreview from '../../components/common/UploadPreview';
 import React, { useEffect, useState } from 'react';
 import {
   CheckCircle, Clock, ShieldCheck, XCircle, Building2, Stethoscope,
@@ -37,22 +38,22 @@ const UserVerificationsTab = ({ onSwitchWorkflow }) => {
 
       // Filter out professional and specialized accounts: pharmacies, doctors, and delivery partners have dedicated sections
       const pendingRegular = usersList.filter(
-        u => !u.isVerified && u.role !== 'PHARMACY' && u.role !== 'DOCTOR' && u.role !== 'DELIVERY_PARTNER'
+        u => !u.verified && u.role !== 'PHARMACY' && u.role !== 'DOCTOR' && u.role !== 'DELIVERY_PARTNER'
       );
       setRegularUsers(pendingRegular);
 
       // Count unverified delivery partners
-      const unverifiedDelivery = usersList.filter(u => !u.isVerified && u.role === 'DELIVERY_PARTNER');
+      const unverifiedDelivery = usersList.filter(u => !u.verified && u.role === 'DELIVERY_PARTNER');
       setPendingDeliveryCount(unverifiedDelivery.length);
 
       // Count unverified pharmacies (both from verification table and user list)
-      const unverifiedPharmacies = usersList.filter(u => !u.isVerified && u.role === 'PHARMACY');
+      const unverifiedPharmacies = usersList.filter(u => !u.verified && u.role === 'PHARMACY');
       const pharmacyIds = new Set((pendingPharmacies || []).map(p => p.userId));
       unverifiedPharmacies.forEach(u => pharmacyIds.add(u.id));
       setPendingPharmaciesCount(Math.max((pendingPharmacies || []).length, pharmacyIds.size));
 
       // Count unverified doctors (both from verification table and user list)
-      const unverifiedDoctors = usersList.filter(u => !u.isVerified && u.role === 'DOCTOR');
+      const unverifiedDoctors = usersList.filter(u => !u.verified && u.role === 'DOCTOR');
       const doctorIds = new Set((pendingDoctors || []).map(d => d.userId));
       unverifiedDoctors.forEach(u => doctorIds.add(u.id));
       setPendingDoctorsCount(Math.max((pendingDoctors || []).length, doctorIds.size));
@@ -330,7 +331,7 @@ const UserVerificationsTab = ({ onSwitchWorkflow }) => {
                               className="group relative rounded-lg overflow-hidden border border-theme bg-surface hover:border-rose-500/50 transition-all text-left cursor-pointer focus:outline-none focus:ring-2 focus:ring-rose-500"
                             >
                               <div className="aspect-square w-full bg-slate-900/50 flex items-center justify-center overflow-hidden">
-                                <img
+                                <UploadPreview
                                   src={photo.url}
                                   alt={photo.medicineName || 'Medicine photo'}
                                   className="w-full h-full object-cover group-hover:scale-105 transition-transform"
@@ -387,21 +388,21 @@ const UserVerificationsTab = ({ onSwitchWorkflow }) => {
               </button>
             </div>
             <div className="p-4 flex items-center justify-center bg-black/40 max-h-[70vh] overflow-hidden">
-              <img
+              <UploadPreview
                 src={previewImage.url}
                 alt={previewImage.medicineName || 'Enlarged medicine'}
                 className="max-h-[65vh] w-auto max-w-full object-contain rounded-lg"
               />
             </div>
             <div className="p-3 border-t border-theme flex justify-end">
-              <a
+              <UploadPreview as="a"
                 href={previewImage.url}
                 target="_blank"
                 rel="noreferrer"
                 className="text-xs text-blue-400 hover:text-blue-300 font-semibold"
               >
                 Open Original in New Tab →
-              </a>
+              </UploadPreview>
             </div>
           </div>
         </div>

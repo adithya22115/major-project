@@ -1,5 +1,5 @@
 import React, { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './hooks/useAuth';
 import { ThemeProvider } from './context/ThemeContext';
 import { Toaster } from 'react-hot-toast';
@@ -51,6 +51,13 @@ const Settings = lazy(() => import('./pages/admin/Settings'));
 const Profile = lazy(() => import('./pages/Profile'));
 const Notifications = lazy(() => import('./pages/Notifications'));
 
+function SignInRedirect() {
+  const { pathname } = useLocation();
+  const role = pathname.split('/')[1]?.toLowerCase();
+  const rolePaths = ['donor', 'recipient', 'doctor', 'pharmacy', 'admin', 'delivery'];
+  return <Navigate to={rolePaths.includes(role) ? `/${role}/login` : '/login'} replace />;
+}
+
 function App() {
   const { user, loading } = useAuth();
 
@@ -89,13 +96,13 @@ function App() {
   const deliveryVerified = isDeliveryPartner && user.verified === true;
 
   const requireRole = (allowed, element) => {
-    if (!isAuthenticated) return <Navigate to="/admin/login" replace />;
+    if (!isAuthenticated) return null;
     if (!allowed.includes(user.role)) return <Navigate to={getDashboardPath(user.role, user.verified)} replace />;
     return element;
   };
 
   const requireVerifiedPharmacy = (element) => {
-    if (!isAuthenticated) return <Navigate to="/pharmacy/login" replace />;
+    if (!isAuthenticated) return null;
     if (user.role === 'ADMIN') return element;
     if (!isPharmacy) return <Navigate to={getDashboardPath(user.role, user.verified)} replace />;
     if (!pharmacyVerified) return <Navigate to="/pharmacy/verification" replace />;
@@ -103,7 +110,7 @@ function App() {
   };
 
   const requireApprovedAccount = (element) => {
-    if (!isAuthenticated) return <Navigate to="/admin/login" replace />;
+    if (!isAuthenticated) return null;
     if (isPharmacy && !pharmacyVerified) return <Navigate to="/pharmacy/verification" replace />;
     if (isDoctor && !doctorVerified) return <Navigate to="/doctor/verification" replace />;
     if (isDeliveryPartner && !deliveryVerified) return <Navigate to="/delivery/pending" replace />;
@@ -113,7 +120,13 @@ function App() {
   return (
     <ThemeProvider>
       <BrowserRouter>
-        <Toaster position="top-right" />
+        <Toaster position="top-right" toastOptions={{
+          style: {
+            background: 'var(--color-bg-surface)',
+            color: 'var(--color-text-primary)',
+            border: '1px solid var(--color-border)',
+          },
+        }} />
 
           <Suspense fallback={<LoadingSpinner />}>
           <Routes>
@@ -121,7 +134,7 @@ function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/landing" element={<LandingPage />} />
 
-          <Route path="/login" element={<Navigate to="/admin/login" replace />} />
+          <Route path="/login" element={<LoginPage defaultTab="donor" />} />
           <Route path="/admin/login" element={<LoginPage defaultTab="admin" roleOnly />} />
           <Route path="/pharmacy/login" element={<LoginPage defaultTab="pharmacy" roleOnly />} />
           <Route path="/doctor/login" element={<LoginPage defaultTab="doctor" roleOnly />} />
@@ -194,7 +207,7 @@ function App() {
           />
 
           {/* ─── Authenticated / Layout pages ─── */}
-          <Route element={<Layout />}>
+          <Route element={isAuthenticated ? <Layout /> : <SignInRedirect />}>
 
             {/* Donor */}
             <Route path="/donor/dashboard"  element={requireRole(['DONOR'], <DonorDashboard />)} />

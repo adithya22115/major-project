@@ -6,22 +6,6 @@ import {
   updateLocation as apiUpdateLocation,
 } from '../services/userService';
 
-const decodeToken = (token) => {
-  try {
-    const base64Url = token.split('.')[1];
-    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-    const jsonPayload = decodeURIComponent(
-      atob(base64)
-        .split('')
-        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-        .join('')
-    );
-    return JSON.parse(jsonPayload);
-  } catch {
-    return null;
-  }
-};
-
 const buildUserInfoFromResult = (result) => ({
   userId: result.id,
   name: result.name,
@@ -42,71 +26,77 @@ export const AuthProvider = ({ children }) => {
   const [pendingTwoFactorEmail, setPendingTwoFactorEmail] = useState(null);
   const [testingModeEnabled, setTestingModeEnabled] = useState(false);
 
-  useEffect(() => {
-    api.get('/auth/testing/status')
-      .then((res) => setTestingModeEnabled(Boolean(res.data?.enabled)))
-      .catch(() => setTestingModeEnabled(false));
-  }, []);
+  const [restoreFailed, setRestoreFailed] = useState(false);
 
-  useEffect(() => {
-    const token = localStorage.getItem('token');
-    const storedUser = localStorage.getItem('user');
-    if (token && storedUser) {
-      try {
-        const decoded = decodeToken(token);
-        if (decoded && decoded.exp * 1000 > Date.now()) {
-          const parsedUser = JSON.parse(storedUser);
-          if (parsedUser.isGuest) {
-            clearAuth();
-            setLoading(false);
-            return;
-          }
-          setUser(parsedUser);
-          api.get('/users/profile')
-            .then((response) => {
-              const updatedUser = buildUserInfoFromResult(response.data);
-              localStorage.setItem('user', JSON.stringify(updatedUser));
-              setUser(updatedUser);
-            })
-            .catch(() => {
-              // Keep the cached user when the profile cannot be refreshed.
-            });
-        } else {
-          const refreshToken = localStorage.getItem('refreshToken');
-          if (refreshToken) {
-            refreshAccessToken(refreshToken);
-          } else {
-            clearAuth();
-          }
-        }
-      } catch {
-        clearAuth();
-      }
-    }
-    setLoading(false);
-  }, []);
-
-  const clearAuth = () => {
+  const clearAuth = useCallback(() => {
     localStorage.removeItem('token');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('user');
     setUser(null);
-  };
+  }, []);
 
-  const refreshAccessToken = async (refreshToken) => {
-    try {
-      const response = await api.post('/auth/refresh', { refreshToken });
-      const data = response.data;
-      localStorage.setItem('token', data.token);
-      localStorage.setItem('refreshToken', data.refreshToken);
-      const storedUser = localStorage.getItem('user');
-      if (storedUser) {
-        setUser(JSON.parse(storedUser));
+  useEffect(() => {
+    // A cached profile is only a hint for the login page. Wait for the server
+    // to confirm the current role and approval before mounting private views.
+    const controller = new AbortController();
+    const restore = async () => {
+      try {
+        if (!localStorage.getItem('token')) return;
+        const { data } = await api.get('/users/profile', { signal: controller.signal });
+        if (controller.signal.aborted || !localStorage.getItem('token')) return;
+        if (!data?.id || !data.role) throw new Error('Missing profile');
+        const profile = buildUserInfoFromResult(data);
+        localStorage.setItem('user', JSON.stringify(profile));
+        setUser(profile);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        if ([401, 403].includes(error.response?.status)) clearAuth();
+        else setRestoreFailed(true);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
       }
-    } catch {
-      clearAuth();
-    }
-  };
+    };
+    restore();
+    return () => controller.abort();
+  }, [clearAuth]);
+
+  useEffect(() => {
+    const syncAccount = (event) => {
+      if (event.storageArea !== localStorage) return;
+      if (event.key === null || (event.key === 'token' && !event.newValue)) {
+        setUser(null);
+        setPendingTwoFactorEmail(null);
+        setRestoreFailed(false);
+      } else if (event.key === 'user' && event.newValue && user) {
+        try {
+          const next = JSON.parse(event.newValue);
+          if (next.userId !== user.userId || next.role !== user.role || next.verified !== user.verified) {
+            window.location.reload();
+          }
+        } catch {
+          window.location.reload();
+        }
+      }
+    };
+    const restoreFromHistory = (event) => {
+      if (event.persisted) window.location.reload();
+    };
+    window.addEventListener('storage', syncAccount);
+    window.addEventListener('pageshow', restoreFromHistory);
+    return () => {
+      window.removeEventListener('storage', syncAccount);
+      window.removeEventListener('pageshow', restoreFromHistory);
+    };
+  }, [user]);
+
+  useEffect(() => {
+    if (!user?.userId) return;
+    const controller = new AbortController();
+    api.get('/auth/testing/status', { signal: controller.signal })
+      .then((res) => setTestingModeEnabled(Boolean(res.data?.enabled)))
+      .catch(() => { if (!controller.signal.aborted) setTestingModeEnabled(false); });
+    return () => controller.abort();
+  }, [user?.userId]);
 
   const login = async (email, password, rememberMe = false) => {
     const response = await api.post('/auth/login', { email, password, rememberMe });
@@ -184,18 +174,20 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = async () => {
+    const token = localStorage.getItem('token');
+    clearAuth();
+    setPendingTwoFactorEmail(null);
     try {
-      const token = localStorage.getItem('token');
       if (token) {
         await api.post('/auth/logout', {}, {
           headers: { Authorization: `Bearer ${token}` },
+          timeout: 5000,
         });
       }
     } catch {
+      // Local sign-out is complete even when the server is unavailable.
     } finally {
-      clearAuth();
-      setPendingTwoFactorEmail(null);
-      window.location.href = '/';
+      window.location.replace('/');
     }
   };
 
@@ -255,6 +247,16 @@ export const AuthProvider = ({ children }) => {
     return userInfo;
   };
 
+  if (restoreFailed) {
+    return (
+      <div role="alert" className="flex min-h-screen flex-col items-center justify-center gap-4">
+        <p>We couldn’t confirm your session. The server may still be starting.</p>
+        <button className="rounded-lg bg-emerald-700 px-4 py-2 text-white" onClick={() => window.location.reload()}>Retry</button>
+        <button onClick={() => { clearAuth(); setRestoreFailed(false); }}>Sign out</button>
+      </div>
+    );
+  }
+
   const value = {
     user,
     login,
@@ -275,7 +277,7 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider value={value}>
-      {!loading && children}
+      {children}
     </AuthContext.Provider>
   );
 };

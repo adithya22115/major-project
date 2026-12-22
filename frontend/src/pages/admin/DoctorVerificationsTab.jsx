@@ -1,8 +1,8 @@
+import UploadPreview from '../../components/common/UploadPreview';
 import React, { useState, useEffect } from 'react';
 import {
   getPendingDoctorVerifications,
   getAllDoctorVerificationsByStatus,
-  getDoctorVerificationByUserId,
   approveDoctorVerification,
   rejectDoctorVerification
 } from '../../services/doctorVerificationService';
@@ -37,22 +37,11 @@ const DoctorVerificationsTab = () => {
       // If pending tab, ensure any unverified doctor users are also included
       if (status === 'PENDING') {
         const allUsers = await getUsers().catch(() => []);
-        const unverifiedDoctors = (allUsers || []).filter(u => !u.isVerified && u.role === 'DOCTOR');
+        const unverifiedDoctors = (allUsers || []).filter(u => !u.verified && u.role === 'DOCTOR');
         const existingUserIds = new Set(data.map(d => d.userId));
 
         for (const u of unverifiedDoctors) {
           if (!existingUserIds.has(u.id)) {
-            try {
-              const dv = await getDoctorVerificationByUserId(u.id);
-              if (dv && dv.status === 'PENDING') {
-                data.push(dv);
-                existingUserIds.add(u.id);
-                continue;
-              }
-            } catch {
-              // No existing verification record
-            }
-
             // Include doctor application record so it appears in Doctor Verifications
             data.push({
               id: `user-${u.id}`,
@@ -307,7 +296,7 @@ const DoctorVerificationsTab = () => {
                             >
                               {isImageUrl(url) ? (
                                 <div className="relative">
-                                  <img
+                                  <UploadPreview
                                     src={url}
                                     alt={`Document ${idx + 1}`}
                                     className="w-full h-44 object-cover bg-surface2"
@@ -335,22 +324,19 @@ const DoctorVerificationsTab = () => {
                                 </div>
                               ) : isPdfUrl(url) ? (
                                 <div className="bg-red-500/5 border-b border-theme relative group">
-                                  <iframe
+                                  <UploadPreview as="iframe"
                                     src={url}
                                     title={`Doctor verification document ${idx + 1}`}
                                     className="w-full h-44 bg-white"
                                   />
-                                  <button
-                                    onClick={() => {
-                                      markDocViewed(v.id, url);
-                                      window.open(url, '_blank', 'noopener,noreferrer');
-                                    }}
+                                  <UploadPreview as="a" href={url} target="_blank" rel="noopener noreferrer"
+                                    onClick={() => markDocViewed(v.id, url)}
                                     className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100 cursor-pointer"
                                   >
                                     <span className="px-3 py-1.5 rounded-lg bg-black/75 text-white text-xs font-medium flex items-center gap-1.5">
                                       <ExternalLink className="w-3.5 h-3.5" /> Open in New Tab
                                     </span>
-                                  </button>
+                                  </UploadPreview>
                                 </div>
                               ) : (
                                 <div className="h-44 flex flex-col items-center justify-center bg-indigo-500/5 border-b border-theme">
@@ -372,7 +358,7 @@ const DoctorVerificationsTab = () => {
                                       <Eye className="w-3 h-3" /> Not Viewed
                                     </span>
                                   )}
-                                  <a
+                                  <UploadPreview as="a"
                                     href={url}
                                     target="_blank"
                                     rel="noopener noreferrer"
@@ -381,7 +367,7 @@ const DoctorVerificationsTab = () => {
                                     className="flex items-center gap-1 text-xs text-indigo-400 hover:text-indigo-300 font-medium"
                                   >
                                     View <ExternalLink className="w-3 h-3" />
-                                  </a>
+                                  </UploadPreview>
                                 </div>
                               </div>
                             </div>
@@ -525,7 +511,7 @@ const DoctorVerificationsTab = () => {
           >
             <X className="w-6 h-6" />
           </button>
-          <img
+          <UploadPreview
             src={lightboxUrl}
             alt="Document preview"
             className="max-w-full max-h-[90vh] rounded-2xl shadow-2xl object-contain"

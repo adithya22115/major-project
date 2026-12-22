@@ -7,6 +7,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -67,11 +68,22 @@ public class SecurityConfig {
                 )
                 .authorizeHttpRequests(auth -> {
                     auth.requestMatchers("/").permitAll()
-                            .requestMatchers("/uploads/**").permitAll()
-                            .requestMatchers("/api/auth/testing/switch-role").authenticated()
-                            .requestMatchers("/api/auth/**").permitAll()
-                            .requestMatchers("/api/files/**").permitAll()
-                            .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/api-docs/**", "/v3/api-docs/**").permitAll()
+                            .requestMatchers("/uploads/verification-docs-{ownerId}/{filename}").access((currentUser, context) -> {
+                                var authentication = currentUser.get();
+                                boolean allowed = authentication.getPrincipal() instanceof UserPrincipal principal
+                                        && (principal.getId().toString().equals(context.getVariables().get("ownerId"))
+                                        || principal.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN")));
+                                return new AuthorizationDecision(allowed);
+                            })
+                            .requestMatchers("/uploads/verification-docs/**").hasRole("ADMIN")
+                            .requestMatchers("/uploads/**", "/api/files/**").authenticated()
+                            .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/register/delivery-partner",
+                                    "/api/auth/login", "/api/auth/verify-2fa", "/api/auth/refresh",
+                                    "/api/auth/resend-verification", "/api/auth/forgot-password",
+                                    "/api/auth/reset-password").permitAll()
+                            .requestMatchers(HttpMethod.GET, "/api/auth/verify", "/api/auth/check-email",
+                                    "/api/auth/testing/status").permitAll()
+                            .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/api-docs/**", "/v3/api-docs/**").hasRole("ADMIN")
                             .requestMatchers(HttpMethod.GET, "/api/medicines/**").authenticated()
                             .requestMatchers(HttpMethod.POST, "/api/medicines/analyze-image").hasAnyRole("DONOR", "ADMIN")
                             .requestMatchers(HttpMethod.POST, "/api/medicines/**").hasAnyRole("ADMIN")

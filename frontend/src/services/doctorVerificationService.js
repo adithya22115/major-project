@@ -7,7 +7,7 @@ export const submitDoctorVerification = async (data) => {
 
 export const getMyDoctorVerification = async () => {
   const response = await api.get('/doctor-verification/me');
-  return response.data;
+  return response.status === 204 ? null : response.data;
 };
 
 export const getPendingDoctorVerifications = async () => {

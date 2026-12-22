@@ -17,7 +17,9 @@ const LoginPage = ({ staffOnly = false, defaultTab = null, roleOnly = false }) =
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { login, logout } = useAuth();
+  const { login, logout, verifyTwoFactor } = useAuth();
+  const [needsCode, setNeedsCode] = useState(false);
+  const [code, setCode] = useState('');
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -44,7 +46,14 @@ const LoginPage = ({ staffOnly = false, defaultTab = null, roleOnly = false }) =
     setLoading(true);
 
     try {
-      const result = await login(formData.email, formData.password, rememberMe);
+      const result = needsCode
+        ? await verifyTwoFactor(code)
+        : await login(formData.email, formData.password, rememberMe);
+      if (result.twoFactorRequired) {
+        setNeedsCode(true);
+        setFormData(prev => ({ ...prev, password: '' }));
+        return;
+      }
       const loggedUser = result?.user;
       const userRole = loggedUser?.role;
       const isVerified = loggedUser?.verified;
@@ -147,7 +156,7 @@ const LoginPage = ({ staffOnly = false, defaultTab = null, roleOnly = false }) =
             </div>
 
             {/* Tab Switcher */}
-            {!roleOnly && <div className="flex border-b border-theme overflow-x-auto">
+            {!roleOnly && !needsCode && <div className="flex border-b border-theme overflow-x-auto">
               <button
                 type="button"
                 onClick={() => { setActiveTab('admin'); setError(''); setFormData({ email: '', password: '' }); }}
@@ -213,6 +222,22 @@ const LoginPage = ({ staffOnly = false, defaultTab = null, roleOnly = false }) =
               )}
 
               <form className="space-y-5" onSubmit={handleSubmit}>
+                {needsCode ? (
+                  <div className="space-y-3">
+                    <label htmlFor="auth-code" className="block text-sm text-muted">
+                      Enter the 6-digit code from your authenticator app
+                    </label>
+                    <input id="auth-code" inputMode="numeric" autoComplete="one-time-code"
+                      required pattern="[0-9]{6}" maxLength={6} value={code}
+                      onChange={e => setCode(e.target.value)}
+                      className="w-full rounded-xl border border-theme bg-surface2 p-3 text-primary" />
+                    <button type="button" className="text-sm text-blue-500" disabled={loading}
+                      onClick={() => { setNeedsCode(false); setCode(''); setError(''); }}>
+                      Back to sign in
+                    </button>
+                  </div>
+                ) : (
+                <>
                 <div>
                   <label className="block text-sm font-medium text-muted mb-1.5">Email Address</label>
                   <input
@@ -277,6 +302,8 @@ const LoginPage = ({ staffOnly = false, defaultTab = null, roleOnly = false }) =
                     Remember me
                   </label>
                 </div>
+                </>
+                )}
 
                 <button
                   type="submit"
@@ -294,7 +321,7 @@ const LoginPage = ({ staffOnly = false, defaultTab = null, roleOnly = false }) =
                   {loading ? (
                     <Loader2 className="h-5 w-5 animate-spin" />
                   ) : (
-                    <><LogIn className="h-5 w-5" /> Sign In</>
+                    <><LogIn className="h-5 w-5" /> {needsCode ? 'Verify code' : 'Sign In'}</>
                   )}
                 </button>
 

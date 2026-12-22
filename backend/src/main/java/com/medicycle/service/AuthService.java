@@ -447,8 +447,12 @@ public class AuthService {
         }
 
         User user = verificationToken.getUser();
-        user.setVerified(true);
-        userRepository.save(user);
+        // Staff approval comes from the administrator's review, independently of email confirmation.
+        RoleType role = user.getRole().getRoleName();
+        if (role == RoleType.DONOR || role == RoleType.RECIPIENT) {
+            user.setVerified(true);
+            userRepository.save(user);
+        }
 
         verificationToken.setUsedAt(LocalDateTime.now());
         verificationTokenRepository.save(verificationToken);

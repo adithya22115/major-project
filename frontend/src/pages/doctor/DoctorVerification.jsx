@@ -1,3 +1,4 @@
+import UploadPreview from '../../components/common/UploadPreview';
 import React, { useCallback, useState, useEffect } from 'react';
 import { useLocation, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
@@ -50,7 +51,7 @@ const DoctorVerification = () => {
         navigate('/doctor/dashboard', { replace: true });
         return;
       }
-      if (data.status === 'REJECTED') {
+      if (data?.status === 'REJECTED') {
         setFormData({
           doctorName: data.doctorName || user?.name || '',
           registrationNumber: data.registrationNumber || '',
@@ -66,8 +67,8 @@ const DoctorVerification = () => {
           documentUrls: data.documentUrls || [],
         });
       }
-    } catch {
-      // No verification yet
+    } catch (error) {
+      if (error.response?.status !== 404) toast.error('Could not load verification status');
     }
   }, [navigate, refreshUser, user]);
 
@@ -80,6 +81,10 @@ const DoctorVerification = () => {
     try {
       const data = await getMyDoctorVerification();
       setExistingVerification(data);
+      if (!data) {
+        toast('No application submitted yet');
+        return;
+      }
       toast.success(`Current status: ${data.status}`);
       if (data?.status === 'APPROVED') {
         await refreshUser();
@@ -270,9 +275,9 @@ const DoctorVerification = () => {
                 {existingVerification.documentUrls.map((url, idx) => (
                   <div key={idx} className="flex items-center justify-between p-3 bg-surface2 rounded-lg border border-theme text-sm">
                     <span className="text-primary truncate">{url.split('/').pop()}</span>
-                    <a href={url} target="_blank" rel="noopener noreferrer" className="text-indigo-400 hover:text-indigo-300 flex items-center gap-1 text-xs">
+                    <UploadPreview as="a" href={url} target="_blank" rel="noopener noreferrer" className="text-indigo-400 hover:text-indigo-300 flex items-center gap-1 text-xs">
                       View <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
+                    </UploadPreview>
                   </div>
                 ))}
               </div>

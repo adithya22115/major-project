@@ -1,3 +1,4 @@
+import UploadPreview from '../../components/common/UploadPreview';
 import React, { useCallback, useState, useEffect } from 'react';
 import { useLocation, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
@@ -47,7 +48,7 @@ const PharmacyVerification = () => {
         navigate('/pharmacy/dashboard', { replace: true });
         return;
       }
-      if (data.status === 'REJECTED') {
+      if (data?.status === 'REJECTED') {
         setFormData({
           pharmacyName: data.pharmacyName || '',
           licenseNumber: data.licenseNumber || '',
@@ -60,8 +61,8 @@ const PharmacyVerification = () => {
           documentUrls: data.documentUrls || [],
         });
       }
-    } catch {
-      // No verification yet
+    } catch (error) {
+      if (error.response?.status !== 404) toast.error('Could not load verification status');
     }
   }, [navigate, refreshUser, user]);
 
@@ -74,7 +75,11 @@ const PharmacyVerification = () => {
     try {
       const data = await getMyPharmacyVerification();
       setExistingVerification(data);
-      toast.success('Status updated');
+      if (!data) {
+        toast('No application submitted yet');
+        return;
+      }
+      toast.success(`Current status: ${data.status}`);
       if (data?.status === 'APPROVED') {
         await refreshUser();
         toast.success('Your pharmacy license has been approved!');
@@ -289,9 +294,9 @@ const PharmacyVerification = () => {
                 {existingVerification.documentUrls.map((url, idx) => (
                   <div key={idx} className="flex items-center justify-between p-3 bg-surface2 rounded-lg border border-theme text-sm">
                     <span className="text-primary truncate">{url.split('/').pop()}</span>
-                    <a href={url} target="_blank" rel="noopener noreferrer" className="text-emerald-400 hover:text-emerald-300 flex items-center gap-1 text-xs">
+                    <UploadPreview as="a" href={url} target="_blank" rel="noopener noreferrer" className="text-emerald-400 hover:text-emerald-300 flex items-center gap-1 text-xs">
                       View <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
+                    </UploadPreview>
                   </div>
                 ))}
               </div>
@@ -368,9 +373,9 @@ const PharmacyVerification = () => {
                 <div key={index} className="flex items-center justify-between bg-surface2 border border-theme rounded-lg px-4 py-3">
                   <span className="text-sm text-primary truncate">{url.split('/').pop()}</span>
                   <div className="flex items-center gap-2">
-                    <a href={url} target="_blank" rel="noopener noreferrer" className="text-emerald-400 hover:text-emerald-300">
+                    <UploadPreview as="a" href={url} target="_blank" rel="noopener noreferrer" className="text-emerald-400 hover:text-emerald-300">
                       <ExternalLink className="w-4 h-4" />
-                    </a>
+                    </UploadPreview>
                     <button type="button" onClick={() => removeDocument(index)} className="text-red-400 hover:text-red-300">
                       <Trash2 className="w-4 h-4" />
                     </button>

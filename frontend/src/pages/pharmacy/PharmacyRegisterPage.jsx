@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { submitPharmacyVerification } from '../../services/pharmacyVerificationService';
+import UploadPreview from '../../components/common/UploadPreview';
 import { uploadFile } from '../../services/fileService';
 import { toast } from 'react-hot-toast';
 import Navbar from '../../components/common/Navbar';
@@ -39,7 +40,7 @@ const PharmacyRegisterPage = () => {
     pharmacyAddress: '',
     contactPhone: '',
     contactEmail: '',
-    documentUrls: [],
+    documents: [],
   });
 
   const [error, setError] = useState('');
@@ -57,45 +58,21 @@ const PharmacyRegisterPage = () => {
     setPharmacyData({ ...pharmacyData, [e.target.name]: e.target.value });
   };
 
-  const handleFileUpload = async (e) => {
+  const handleFileUpload = (e) => {
     const file = e.target.files[0];
+    e.target.value = '';
     if (!file) return;
-
-    const allowedTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg'];
-    if (!allowedTypes.includes(file.type)) {
-      toast.error('Only PDF, JPG, and PNG files are allowed');
+    if (!['application/pdf', 'image/jpeg', 'image/png', 'image/jpg'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      toast.error('Choose a PDF, JPG or PNG up to 5 MB.');
       return;
     }
-
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('File size must be under 5MB');
-      return;
-    }
-
-    setUploadingDoc(true);
-    try {
-      const formDataUpload = new FormData();
-      formDataUpload.append('file', file);
-      const result = await uploadFile(formDataUpload, 'verification-docs');
-      const url = result.url || result;
-      setPharmacyData(prev => ({
-        ...prev,
-        documentUrls: [...prev.documentUrls, url],
-      }));
-      toast.success('Document uploaded successfully');
-    } catch (err) {
-      const msg = err.response?.data?.message || err.response?.data?.error || 'Failed to upload document. Please try again.';
-      toast.error(msg);
-    } finally {
-      setUploadingDoc(false);
-      e.target.value = '';
-    }
+    setPharmacyData(prev => ({ ...prev, documents: [...prev.documents, file] }));
   };
 
   const removeDocument = (index) => {
     setPharmacyData(prev => ({
       ...prev,
-      documentUrls: prev.documentUrls.filter((_, i) => i !== index),
+      documents: prev.documents.filter((_, i) => i !== index),
     }));
   };
 
@@ -137,7 +114,7 @@ const PharmacyRegisterPage = () => {
       return;
     }
 
-    if (pharmacyData.documentUrls.length === 0) {
+    if (pharmacyData.documents.length === 0) {
       setError('Please upload at least one verification document (Drug License or GST certificate).');
       return;
     }
@@ -152,6 +129,14 @@ const PharmacyRegisterPage = () => {
 
       // 2. Submit verification documents
       try {
+        setUploadingDoc(true);
+        const documentUrls = [];
+        for (const file of pharmacyData.documents) {
+          const body = new FormData();
+          body.append('file', file);
+          const result = await uploadFile(body, 'verification-docs');
+          documentUrls.push(result.url);
+        }
         await submitPharmacyVerification({
           pharmacyName: pharmacyData.pharmacyName,
           licenseNumber: pharmacyData.licenseNumber,
@@ -161,10 +146,14 @@ const PharmacyRegisterPage = () => {
           pincode: formData.pincode,
           contactPhone: pharmacyData.contactPhone || formData.phone,
           contactEmail: pharmacyData.contactEmail || formData.email,
-          documentUrls: pharmacyData.documentUrls,
+          documentUrls,
         });
       } catch {
-        // Log error but proceed to show success
+        toast.error('Account created. Please finish submitting your documents on the verification page.');
+        navigate('/pharmacy/verification', { replace: true });
+        return;
+      } finally {
+        setUploadingDoc(false);
       }
 
       toast.success('Your application has been received and submitted for verification!');
@@ -173,7 +162,7 @@ const PharmacyRegisterPage = () => {
         email: formData.email,
         pharmacyName: pharmacyData.pharmacyName,
         licenseNumber: pharmacyData.licenseNumber,
-        docCount: pharmacyData.documentUrls.length,
+        docCount: pharmacyData.documents.length,
       });
     } catch (err) {
       const data = err.response?.data;
@@ -410,20 +399,20 @@ const PharmacyRegisterPage = () => {
                   </div>
                   <p className="text-xs text-muted mb-4">
                     Upload your Drug License (Form 20/21), GST Certificate, and any state pharmacy council registrations.
-                    Accepted formats: PDF, JPG, PNG (max 10MB each).
+                    Accepted formats: PDF, JPG, PNG (max 5MB each).
                   </p>
 
                   <div className="space-y-3">
-                    {pharmacyData.documentUrls.map((url, index) => (
+                    {pharmacyData.documents.map((file, index) => (
                       <div key={index} className="flex items-center justify-between bg-surface2 border border-theme rounded-xl px-4 py-3">
                         <div className="flex items-center gap-3 min-w-0">
                           <FileCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                          <span className="text-sm text-primary truncate">{url.split('/').pop()}</span>
+                          <span className="text-sm text-primary truncate">{file.name}</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <a href={url} target="_blank" rel="noopener noreferrer" className="text-emerald-400 hover:text-emerald-300">
+                          <UploadPreview as="a" href={file} target="_blank" rel="noopener noreferrer" className="text-emerald-400 hover:text-emerald-300">
                             <ExternalLink className="w-4 h-4" />
-                          </a>
+                          </UploadPreview>
                           <button type="button" onClick={() => removeDocument(index)} className="text-red-400 hover:text-red-300">
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -442,7 +431,7 @@ const PharmacyRegisterPage = () => {
                     <input type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png" onChange={handleFileUpload} disabled={uploadingDoc} />
                   </label>
 
-                  {pharmacyData.documentUrls.length === 0 && (
+                  {pharmacyData.documents.length === 0 && (
                     <div className="mt-3 flex items-center gap-2 text-xs text-amber-400">
                       <AlertTriangle className="w-3.5 h-3.5" />
                       <span>At least one drug license document is required for verification</span>

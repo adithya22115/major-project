@@ -24,22 +24,22 @@ const AdminVerifications = () => {
 
       // Regular users: unverified non-pharmacy, non-doctor, non-delivery
       const regularCount = usersList.filter(
-        u => !u.isVerified && u.role !== 'PHARMACY' && u.role !== 'DOCTOR' && u.role !== 'DELIVERY_PARTNER'
+        u => !u.verified && u.role !== 'PHARMACY' && u.role !== 'DOCTOR' && u.role !== 'DELIVERY_PARTNER'
       ).length;
 
       // Delivery partner count: unverified delivery partners
       const deliveryCount = usersList.filter(
-        u => !u.isVerified && u.role === 'DELIVERY_PARTNER'
+        u => !u.verified && u.role === 'DELIVERY_PARTNER'
       ).length;
 
       // Pharmacy count: union of pending verifications and unverified pharmacy users
       const pIds = new Set((pendingPharmacies || []).map(p => p.userId));
-      usersList.filter(u => !u.isVerified && u.role === 'PHARMACY').forEach(u => pIds.add(u.id));
+      usersList.filter(u => !u.verified && u.role === 'PHARMACY').forEach(u => pIds.add(u.id));
       const pharmacyCount = Math.max((pendingPharmacies || []).length, pIds.size);
 
       // Doctor count: union of pending verifications and unverified doctor users
       const dIds = new Set((pendingDoctors || []).map(d => d.userId));
-      usersList.filter(u => !u.isVerified && u.role === 'DOCTOR').forEach(u => dIds.add(u.id));
+      usersList.filter(u => !u.verified && u.role === 'DOCTOR').forEach(u => dIds.add(u.id));
       const doctorCount = Math.max((pendingDoctors || []).length, dIds.size);
 
       setCounts({

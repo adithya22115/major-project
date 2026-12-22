@@ -396,7 +396,7 @@ const AdminDashboard = () => {
                       <td className="px-5 py-3 text-primary">{u.city || '—'}{u.state ? `, ${u.state}` : ''}</td>
                       <td className="px-5 py-3 text-muted">{u.phone || '—'}</td>
                       <td className="px-5 py-3">
-                        {u.isVerified ? (
+                        {u.verified ? (
                           <span className="flex items-center gap-1 text-emerald-400 text-xs"><BadgeCheck className="w-3.5 h-3.5" /> Verified</span>
                         ) : (
                           <span className="text-amber-400 text-xs">Unverified</span>

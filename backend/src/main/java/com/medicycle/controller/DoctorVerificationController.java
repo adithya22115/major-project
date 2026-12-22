@@ -33,7 +33,8 @@ public class DoctorVerificationController {
     @GetMapping("/me")
     public ResponseEntity<DoctorVerificationResponse> getMyVerification(
             @AuthenticationPrincipal UserPrincipal principal) {
-        return ResponseEntity.ok(verificationService.getMyVerification(principal.getId()));
+        DoctorVerificationResponse submission = verificationService.getByUserId(principal.getId());
+        return submission == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(submission);
     }
 
     @GetMapping("/admin/pending")

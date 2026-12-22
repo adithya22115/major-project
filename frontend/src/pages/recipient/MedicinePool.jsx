@@ -1,3 +1,4 @@
+import UploadPreview from '../../components/common/UploadPreview';
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
@@ -294,7 +295,7 @@ const MedicinePool = () => {
               <div key={donation.id} className="bg-surface border border-theme rounded-xl overflow-hidden hover:shadow-lg transition-all duration-300 flex flex-col h-full group hover:border-blue-500/30">
                 {donation.imageUrls && donation.imageUrls.length > 0 ? (
                   <div className="h-40 bg-surface2 overflow-hidden">
-                    <img
+                    <UploadPreview
                       src={donation.imageUrls[0]}
                       alt={donation.medicineName}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"

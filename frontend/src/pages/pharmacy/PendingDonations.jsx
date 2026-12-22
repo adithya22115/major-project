@@ -1,3 +1,4 @@
+import UploadPreview from '../../components/common/UploadPreview';
 import React, { useCallback, useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getDonations, getDonationById } from '../../services/donationService';
@@ -114,10 +115,6 @@ const PendingDonations = () => {
   };
 
   /* ─── Fetch donations ─── */
-  useEffect(() => {
-    fetchPendingDonations();
-  }, [fetchPendingDonations]);
-
   const fetchPendingDonations = useCallback(async () => {
     try {
       setLoading(true);
@@ -162,6 +159,10 @@ const PendingDonations = () => {
       setLoading(false);
     }
   }, [handleSelectDonation, id]);
+
+  useEffect(() => {
+    fetchPendingDonations();
+  }, [fetchPendingDonations]);
 
   /* Sync selection when :id param changes */
   useEffect(() => {
@@ -555,7 +556,7 @@ const PendingDonations = () => {
                             onClick={() => setPreviewPhoto(imgUrl)}
                             className="aspect-square relative cursor-pointer overflow-hidden"
                           >
-                            <img
+                            <UploadPreview
                               src={imgUrl}
                               alt={`Medicine photo ${i + 1}`}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform"
@@ -640,7 +641,7 @@ const PendingDonations = () => {
 
                       <div className="flex items-center gap-3 border-t border-theme/50 pt-3">
                         {donorPhotoUrl ? (
-                          <img
+                          <UploadPreview
                             src={donorPhotoUrl}
                             alt="Packaging uploaded by donor"
                             className="w-14 h-14 object-cover rounded-lg border border-theme flex-shrink-0"
@@ -727,7 +728,7 @@ const PendingDonations = () => {
 
                     <div className="bg-surface2/30 rounded-xl border border-theme p-4 flex items-center gap-3">
                       {donorPhotoUrl ? (
-                        <img
+                        <UploadPreview
                           src={donorPhotoUrl}
                           alt="Packaging uploaded by donor"
                           className="w-14 h-14 object-cover rounded-lg border border-theme flex-shrink-0"
@@ -830,21 +831,21 @@ const PendingDonations = () => {
               </button>
             </div>
             <div className="p-4 flex items-center justify-center bg-black/50 max-h-[70vh] overflow-hidden">
-              <img
+              <UploadPreview
                 src={previewPhoto}
                 alt="Enlarged packaging document"
                 className="max-h-[65vh] w-auto max-w-full object-contain rounded-lg shadow-lg"
               />
             </div>
             <div className="p-3 border-t border-theme flex items-center justify-between">
-              <a
+              <UploadPreview as="a"
                 href={previewPhoto}
                 target="_blank"
                 rel="noreferrer"
                 className="text-xs text-blue-400 hover:text-blue-300 font-semibold flex items-center gap-1"
               >
                 Open Original in New Tab <ExternalLink className="w-3.5 h-3.5" />
-              </a>
+              </UploadPreview>
             </div>
           </div>
         </div>
