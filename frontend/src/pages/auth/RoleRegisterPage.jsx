@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Heart, Package, UserPlus, Loader2 } from 'lucide-react';
 import Navbar from '../../components/common/Navbar';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../hooks/useAuth';
 
 const RoleRegisterPage = ({ role }) => {
   const isDonor = role === 'DONOR';

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../hooks/useAuth';
 import { submitPharmacyVerification } from '../../services/pharmacyVerificationService';
 import { uploadFile } from '../../services/fileService';
 import { toast } from 'react-hot-toast';

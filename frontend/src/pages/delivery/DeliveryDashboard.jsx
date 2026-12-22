@@ -4,7 +4,7 @@ import { toast } from 'react-hot-toast';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import { getAvailableDeliveries, acceptDelivery, getAssignedDeliveries, updateDeliveryStatus } from '../../services/deliveryService';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../hooks/useAuth';
 import { ArrowRight, MapPin, Phone, Navigation } from 'lucide-react';
 
 const DeliveryDashboard = () => {

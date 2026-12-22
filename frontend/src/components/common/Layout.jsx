@@ -3,7 +3,7 @@ import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import Sidebar from './Sidebar';
 import ThemeToggle from './ThemeToggle';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../hooks/useAuth';
 import { Menu, Bell } from 'lucide-react';
 import WorkAssistantWidget from './WorkAssistantWidget';
 

@@ -1,19 +1,10 @@
-import React, { createContext, useState, useEffect, useContext } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import api from '../services/api';
+import { AuthContext } from './authContextValue';
 import {
   updatePincode as apiUpdatePincode,
   updateLocation as apiUpdateLocation,
 } from '../services/userService';
-
-const AuthContext = createContext();
-
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
-};
 
 const decodeToken = (token) => {
   try {
@@ -30,6 +21,20 @@ const decodeToken = (token) => {
     return null;
   }
 };
+
+const buildUserInfoFromResult = (result) => ({
+  userId: result.id,
+  name: result.name,
+  email: result.email,
+  role: result.role,
+  city: result.city || null,
+  state: result.state || null,
+  pincode: result.pincode || null,
+  latitude: result.latitude || null,
+  longitude: result.longitude || null,
+  verified: result.isVerified ?? result.verified ?? false,
+  isTwoFactorEnabled: result.isTwoFactorEnabled || false,
+});
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -231,27 +236,13 @@ export const AuthProvider = ({ children }) => {
     verified: data.verified || false,
   });
 
-  const buildUserInfoFromResult = (result) => ({
-    userId: result.id,
-    name: result.name,
-    email: result.email,
-    role: result.role,
-    city: result.city || null,
-    state: result.state || null,
-    pincode: result.pincode || null,
-    latitude: result.latitude || null,
-    longitude: result.longitude || null,
-    verified: result.isVerified ?? result.verified ?? false,
-    isTwoFactorEnabled: result.isTwoFactorEnabled || false,
-  });
-
-  const refreshUser = async () => {
+  const refreshUser = useCallback(async () => {
     const response = await api.get('/users/profile');
     const updatedUser = buildUserInfoFromResult(response.data);
     localStorage.setItem('user', JSON.stringify(updatedUser));
     setUser(updatedUser);
     return updatedUser;
-  };
+  }, []);
 
   const switchTestingRole = async (role, verified = true) => {
     const response = await api.post('/auth/testing/switch-role', { role, verified });

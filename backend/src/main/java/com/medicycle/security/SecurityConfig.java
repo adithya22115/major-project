@@ -1,6 +1,5 @@
 package com.medicycle.security;
 
-import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,12 +26,20 @@ import java.util.List;
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
 @EnableMethodSecurity
-@RequiredArgsConstructor
 public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
     private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
     private final CustomUserDetailsService userDetailsService;
+
+    public SecurityConfig(
+            JwtAuthFilter jwtAuthFilter,
+            JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint,
+            CustomUserDetailsService userDetailsService) {
+        this.jwtAuthFilter = jwtAuthFilter;
+        this.jwtAuthenticationEntryPoint = jwtAuthenticationEntryPoint;
+        this.userDetailsService = userDetailsService;
+    }
 
     @Value("${app.cors.allowed-origins:http://localhost:*}")
     private String allowedOrigins;
@@ -95,11 +102,11 @@ public class SecurityConfig {
                             .requestMatchers("/api/work-assistant/**").authenticated()
                             .requestMatchers(HttpMethod.POST, "/api/doctor-appointments").authenticated()
                             .requestMatchers(HttpMethod.GET, "/api/doctor-appointments").authenticated()
-                            .requestMatchers(HttpMethod.PUT, "/api/doctor-appointments/**").hasAnyRole("DOCTOR", "ADMIN")
-                            .anyRequest().authenticated();
+                            .requestMatchers(HttpMethod.PUT, "/api/doctor-appointments/**").hasAnyRole("DOCTOR", "ADMIN");
                     if (h2ConsoleEnabled) {
                         auth.requestMatchers("/h2-console/**").permitAll();
                     }
+                    auth.anyRequest().authenticated();
                 })
                 .authenticationProvider(authenticationProvider())
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

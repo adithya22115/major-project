@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getDonations, getDonationById } from '../../services/donationService';
 import { verifyDonation } from '../../services/verificationService';
@@ -81,6 +81,16 @@ const PendingDonations = () => {
     URL.revokeObjectURL(url);
   };
 
+  const handleSelectDonation = useCallback((donation) => {
+    setSelectedDonation(donation);
+    if (donation?.qrCodeToken) {
+      setQrData({ qrCodeToken: donation.qrCodeToken, qrCodeFileName: donation.qrCodeFileName });
+    } else {
+      setQrData(null);
+    }
+    setRemarks('');
+  }, []);
+
   /* Auto-download QR when first created */
   useEffect(() => {
     if (!qrData || !selectedDonation) return;
@@ -106,9 +116,9 @@ const PendingDonations = () => {
   /* ─── Fetch donations ─── */
   useEffect(() => {
     fetchPendingDonations();
-  }, []);
+  }, [fetchPendingDonations]);
 
-  const fetchPendingDonations = async () => {
+  const fetchPendingDonations = useCallback(async () => {
     try {
       setLoading(true);
       const data = await getDonations();
@@ -151,7 +161,7 @@ const PendingDonations = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [handleSelectDonation, id]);
 
   /* Sync selection when :id param changes */
   useEffect(() => {
@@ -161,7 +171,7 @@ const PendingDonations = () => {
         handleSelectDonation(found);
         if (found.status === 'APPROVED') setFilterTab('APPROVED');
       }
-    }}, [id, allDonations, selectedDonation, selectedDonation?.id]);
+    }}, [id, allDonations, selectedDonation, handleSelectDonation]);
   /* ─── Filtered list based on active tab ─── */
   const filteredDonations = allDonations.filter(d => {
     if (filterTab === 'PENDING') return d.status === 'PENDING' || d.status === 'UNDER_REVIEW';
@@ -173,16 +183,6 @@ const PendingDonations = () => {
   const approvedCount = allDonations.filter(d => d.status === 'APPROVED').length;
 
   /* ─── Select a donation (initialize QR + packaging state) ─── */
-  const handleSelectDonation = (donation) => {
-    setSelectedDonation(donation);
-    if (donation?.qrCodeToken) {
-      setQrData({ qrCodeToken: donation.qrCodeToken, qrCodeFileName: donation.qrCodeFileName });
-    } else {
-      setQrData(null);
-    }
-    setRemarks('');
-  };
-
   /* ─── Verify (Approve / Reject) ─── */
   const handleVerify = async (status) => {
     if (!selectedDonation) return;

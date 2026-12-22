@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Clock, RefreshCw, LogOut, ShieldAlert, ArrowLeft } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import Navbar from '../../components/common/Navbar';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../hooks/useAuth';
 import api from '../../services/api';
 
 const DeliveryPendingPage = () => {

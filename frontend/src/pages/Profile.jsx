@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../hooks/useAuth';
 import { getProfile, updateProfile } from '../services/userService';
 import { getCurrentPosition } from '../utils/geo';
 import { Mail, MapPin, Phone, Shield, Save, X, Loader2, Locate } from 'lucide-react';

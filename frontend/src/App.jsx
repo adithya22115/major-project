@@ -1,67 +1,55 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { useAuth } from './context/AuthContext';
+import { useAuth } from './hooks/useAuth';
 import { ThemeProvider } from './context/ThemeContext';
 import { Toaster } from 'react-hot-toast';
 
 // Layout
 import Layout from './components/common/Layout';
 
-// Public pages
-import LandingPage from './pages/LandingPage';
-import LoginPage from './pages/auth/LoginPage';
-import RegisterPage from './pages/auth/RegisterPage';
-import RoleRegisterPage from './pages/auth/RoleRegisterPage';
-import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
-import ResetPasswordPage from './pages/auth/ResetPasswordPage';
-import NotFoundPage from './pages/NotFoundPage';
+import LoadingSpinner from './components/common/LoadingSpinner';
 
-// Donor pages
-import DonorDashboard from './pages/donor/DonorDashboard';
-import DonateMedicine from './pages/donor/DonateMedicine';
-import DonationHistory from './pages/donor/DonationHistory';
-
-// Recipient pages
-import RecipientDashboard from './pages/recipient/RecipientDashboard';
-import MedicinePool from './pages/recipient/MedicinePool';
-import MedicineDetails from './pages/recipient/MedicineDetails';
-import MyRequests from './pages/recipient/MyRequests';
-import RecipientDeliveriesPage from './pages/recipient/RecipientDeliveriesPage';
-import RecipientDeliveryTrackingPage from './pages/recipient/RecipientDeliveryTrackingPage';
-
-// Pharmacy pages
-import PharmacyDashboard from './pages/pharmacy/PharmacyDashboard';
-import PendingDonations from './pages/pharmacy/PendingDonations';
-import IncomingDeliveries from './pages/pharmacy/IncomingDeliveries';
-import InventoryManagement from './pages/pharmacy/InventoryManagement';
-import PharmacyRequests from './pages/pharmacy/PharmacyRequests';
-import PharmacyReports from './pages/pharmacy/PharmacyReports';
-import PharmacyVerification from './pages/pharmacy/PharmacyVerification';
-import PharmacyRegisterPage from './pages/pharmacy/PharmacyRegisterPage';
-
-// Doctor pages
-import DoctorDashboard from './pages/doctor/DoctorDashboard';
-import DoctorVerification from './pages/doctor/DoctorVerification';
-import DoctorRegisterPage from './pages/doctor/DoctorRegisterPage';
-
-// Delivery pages
-import DeliveryPartnerRegisterPage from './pages/delivery/DeliveryPartnerRegisterPage';
-import DeliveryPendingPage from './pages/delivery/DeliveryPendingPage';
-import DeliveryDashboard from './pages/delivery/DeliveryDashboard';
-import DeliveryDetailsPage from './pages/delivery/DeliveryDetailsPage';
-import DeliveryHistoryPage from './pages/delivery/DeliveryHistoryPage';
-
-// Admin pages
-import AdminDashboard from './pages/admin/AdminDashboard';
-import UserManagement from './pages/admin/UserManagement';
-import AdminMedicines from './pages/admin/AdminMedicines';
-import AdminVerifications from './pages/admin/AdminVerifications';
-import Reports from './pages/admin/Reports';
-import Settings from './pages/admin/Settings';
-
-// Shared pages
-import Profile from './pages/Profile';
-import Notifications from './pages/Notifications';
+// Keep route-specific screens out of the initial bundle.
+const LandingPage = lazy(() => import('./pages/LandingPage'));
+const LoginPage = lazy(() => import('./pages/auth/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/auth/RegisterPage'));
+const RoleRegisterPage = lazy(() => import('./pages/auth/RoleRegisterPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./pages/auth/ResetPasswordPage'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
+const DonorDashboard = lazy(() => import('./pages/donor/DonorDashboard'));
+const DonateMedicine = lazy(() => import('./pages/donor/DonateMedicine'));
+const DonationHistory = lazy(() => import('./pages/donor/DonationHistory'));
+const RecipientDashboard = lazy(() => import('./pages/recipient/RecipientDashboard'));
+const MedicinePool = lazy(() => import('./pages/recipient/MedicinePool'));
+const MedicineDetails = lazy(() => import('./pages/recipient/MedicineDetails'));
+const MyRequests = lazy(() => import('./pages/recipient/MyRequests'));
+const RecipientDeliveriesPage = lazy(() => import('./pages/recipient/RecipientDeliveriesPage'));
+const RecipientDeliveryTrackingPage = lazy(() => import('./pages/recipient/RecipientDeliveryTrackingPage'));
+const PharmacyDashboard = lazy(() => import('./pages/pharmacy/PharmacyDashboard'));
+const PendingDonations = lazy(() => import('./pages/pharmacy/PendingDonations'));
+const IncomingDeliveries = lazy(() => import('./pages/pharmacy/IncomingDeliveries'));
+const InventoryManagement = lazy(() => import('./pages/pharmacy/InventoryManagement'));
+const PharmacyRequests = lazy(() => import('./pages/pharmacy/PharmacyRequests'));
+const PharmacyReports = lazy(() => import('./pages/pharmacy/PharmacyReports'));
+const PharmacyVerification = lazy(() => import('./pages/pharmacy/PharmacyVerification'));
+const PharmacyRegisterPage = lazy(() => import('./pages/pharmacy/PharmacyRegisterPage'));
+const DoctorDashboard = lazy(() => import('./pages/doctor/DoctorDashboard'));
+const DoctorVerification = lazy(() => import('./pages/doctor/DoctorVerification'));
+const DoctorRegisterPage = lazy(() => import('./pages/doctor/DoctorRegisterPage'));
+const DeliveryPartnerRegisterPage = lazy(() => import('./pages/delivery/DeliveryPartnerRegisterPage'));
+const DeliveryPendingPage = lazy(() => import('./pages/delivery/DeliveryPendingPage'));
+const DeliveryDashboard = lazy(() => import('./pages/delivery/DeliveryDashboard'));
+const DeliveryDetailsPage = lazy(() => import('./pages/delivery/DeliveryDetailsPage'));
+const DeliveryHistoryPage = lazy(() => import('./pages/delivery/DeliveryHistoryPage'));
+const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
+const UserManagement = lazy(() => import('./pages/admin/UserManagement'));
+const AdminMedicines = lazy(() => import('./pages/admin/AdminMedicines'));
+const AdminVerifications = lazy(() => import('./pages/admin/AdminVerifications'));
+const Reports = lazy(() => import('./pages/admin/Reports'));
+const Settings = lazy(() => import('./pages/admin/Settings'));
+const Profile = lazy(() => import('./pages/Profile'));
+const Notifications = lazy(() => import('./pages/Notifications'));
 
 function App() {
   const { user, loading } = useAuth();
@@ -127,7 +115,8 @@ function App() {
       <BrowserRouter>
         <Toaster position="top-right" />
 
-        <Routes>
+          <Suspense fallback={<LoadingSpinner />}>
+          <Routes>
           {/* ─── Public ─── */}
           <Route path="/" element={<LandingPage />} />
           <Route path="/landing" element={<LandingPage />} />
@@ -296,7 +285,8 @@ function App() {
           </Route>
 
           <Route path="*" element={<NotFoundPage />} />
-        </Routes>
+          </Routes>
+          </Suspense>
       </BrowserRouter>
     </ThemeProvider>
   );

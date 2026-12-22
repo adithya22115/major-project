@@ -8,7 +8,7 @@ import { ClipboardList, Check, X, QrCode, ScanLine } from 'lucide-react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { scanDonationQr } from '../../services/donationQrService';
 import { getDonations } from '../../services/donationService';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../hooks/useAuth';
 
 const PharmacyRequests = () => {
   const { testingModeEnabled } = useAuth();

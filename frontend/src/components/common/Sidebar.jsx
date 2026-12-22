@@ -6,7 +6,7 @@ import {
   Pill, ShieldCheck, Settings, LogOut, FileCheck, QrCode, Truck, FlaskConical
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../hooks/useAuth';
 
 const TESTING_ROLES = [
   { value: 'DONOR', label: 'Donor' },

@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import { useLocation, Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../hooks/useAuth';
 import { submitDoctorVerification, getMyDoctorVerification } from '../../services/doctorVerificationService';
 import { uploadFile } from '../../services/fileService';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
@@ -41,7 +41,7 @@ const DoctorVerification = () => {
     documentUrls: [],
   });
 
-  const fetchVerification = async () => {
+  const fetchVerification = useCallback(async () => {
     try {
       const data = await getMyDoctorVerification();
       setExistingVerification(data);
@@ -69,11 +69,11 @@ const DoctorVerification = () => {
     } catch {
       // No verification yet
     }
-  };
+  }, [navigate, refreshUser, user]);
 
   useEffect(() => {
     fetchVerification().finally(() => setLoading(false));
-  }, [user]);
+  }, [fetchVerification]);
 
   const handleRefreshStatus = async () => {
     setRefreshing(true);

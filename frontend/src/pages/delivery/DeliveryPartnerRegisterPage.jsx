@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { Truck, ArrowRight, ShieldCheck, CheckCircle2, Lock } from 'lucide-react';
 import Navbar from '../../components/common/Navbar';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../hooks/useAuth';
 
 const DeliveryPartnerRegisterPage = () => {
   const { registerDeliveryPartner } = useAuth();

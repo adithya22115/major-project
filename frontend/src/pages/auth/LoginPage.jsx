@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../hooks/useAuth';
 import Navbar from '../../components/common/Navbar';
 import { LogIn, ShieldCheck, Building2, Stethoscope, Loader2, Eye, EyeOff, Truck, Heart, Package } from 'lucide-react';
 

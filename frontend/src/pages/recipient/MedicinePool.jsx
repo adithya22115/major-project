@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../hooks/useAuth';
 import { getAvailableDonations, findNearestLocations } from '../../services/donationService';
 import { formatDistance } from '../../utils/geo';
 import LoadingSpinner from '../../components/common/LoadingSpinner';

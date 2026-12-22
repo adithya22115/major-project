@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Bot, Send, X, LoaderCircle, Sparkles } from 'lucide-react';
 import api from '../../services/api';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../hooks/useAuth';
 
 const ROLE_CONTENT = {
   DONOR: { title: 'Donor assistant', prompts: ['How do I donate medicine?', 'What happens after I submit a donation?', 'Where can I track my donation?'] },

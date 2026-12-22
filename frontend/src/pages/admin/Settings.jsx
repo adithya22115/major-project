@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { useTheme } from '../../context/ThemeContext';
-import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../hooks/useTheme';
+import { useAuth } from '../../hooks/useAuth';
 import { toast } from 'react-hot-toast';
 import {
   Settings as SettingsIcon, Sun, Moon, Monitor,
