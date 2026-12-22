@@ -64,6 +64,9 @@ class AssistantWorkflowTest {
         GeminiSettings.configureChat(google, GeminiSettings.CHAT_URL, "gemini-helium", 1024);
         assertEquals("minimal", google.get("reasoning_effort").asText());
         assertEquals(1024, google.get("max_tokens").asInt());
+        var lite = mapper.createObjectNode();
+        GeminiSettings.configureChat(lite, GeminiSettings.CHAT_URL, "gemini-3.1-flash-lite", 1024);
+        assertEquals("minimal", lite.get("reasoning_effort").asText());
         var other = mapper.createObjectNode();
         GeminiSettings.configureChat(other, "https://other.example", "gemini-helium", 256);
         assertFalse(other.has("reasoning_effort"));

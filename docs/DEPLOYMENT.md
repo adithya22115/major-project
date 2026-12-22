@@ -35,7 +35,7 @@ Set `VITE_GOOGLE_MAPS_API_KEY` to a browser-restricted Google Maps key. Enable M
 
 ### Gemini and scanning
 
-Set `GEMINI_API_KEY` in the backend service environment and redeploy. On Render, use **medicycle-api → Environment**. Keep this value out of the frontend and source control. If needed, set `GEMINI_MODEL` to an available model that accepts text and images. It defaults to `gemini-helium`. A dedicated key selects Google's chat completions endpoint for the work assistant, health assistant and online package scan. Without that key, the existing `LLM_*` and `MEDICINE_ANALYSIS_*` options still apply.
+Set `GEMINI_API_KEY` in the backend service environment and redeploy. On Render, use **medicycle-api → Environment**. Keep this value out of the frontend and source control. If needed, set `GEMINI_MODEL` to an available model that accepts text and images. It defaults to `gemini-3.1-flash-lite`. A dedicated key selects Google's chat completions endpoint for the work assistant, health assistant and online package scan. Without that key, the existing `LLM_*` and `MEDICINE_ANALYSIS_*` options still apply.
 
 Local scanning uses OCR assets in the frontend build. Keep the `ocr` directory alongside `assets`. Setting `MEDICINE_OCR_ENABLED=false` disables online image requests. Prescription text recognition stays in the browser. Submitting a prescription still uploads the original document.
 

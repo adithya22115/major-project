@@ -18,7 +18,7 @@ final class GeminiSettings {
     private final String model;
 
     GeminiSettings(@Value("${GEMINI_API_KEY:}") String key,
-                   @Value("${GEMINI_MODEL:gemini-helium}") String model) {
+                   @Value("${GEMINI_MODEL:gemini-3.1-flash-lite}") String model) {
         this.key = key.trim();
         this.model = model.trim();
     }
@@ -26,9 +26,9 @@ final class GeminiSettings {
     static void configureChat(ObjectNode request, String endpoint, String model, int tokenLimit) {
         request.put("model", model);
         request.put("max_tokens", tokenLimit);
-        // Helium's default thinking can consume the entire short-answer budget before
-        // emitting any text. Other models and providers have different option sets.
-        if (CHAT_URL.equals(endpoint) && "gemini-helium".equals(model)) {
+        // Keep short responses within budget on models that support minimal thinking.
+        if (CHAT_URL.equals(endpoint) &&
+                ("gemini-3.1-flash-lite".equals(model) || "gemini-helium".equals(model))) {
             request.put("reasoning_effort", "minimal");
         }
     }
